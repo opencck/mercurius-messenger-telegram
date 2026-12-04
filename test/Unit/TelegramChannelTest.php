@@ -41,6 +41,20 @@ final class TelegramChannelTest extends AsyncTestCase
         self::assertTrue($channel->capabilities()->supportsButtons, 'Telegram shows buttons under a message');
     }
 
+    public function testKindOfANegativeIdIsGroup(): void
+    {
+        self::assertSame(\Mercurius\Messenger\ChatKind::Group, $this->channel()->kindOf('-1005'));
+        self::assertSame(\Mercurius\Messenger\ChatKind::Private, $this->channel()->kindOf('1001'));
+    }
+
+    public function testDownloadLimitFollowsTheServer(): void
+    {
+        self::assertSame(20_000_000, $this->channel()->capabilities()->downloadLimitBytes);
+        $local = new TelegramChannel(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client(), 'http://telegram-api:8081'), 0.0);
+        self::assertSame(2_000_000_000, $local->capabilities()->downloadLimitBytes);
+        self::assertSame(2_000_000_000, $local->capabilities()->uploadLimitBytes);
+    }
+
     public function testSendsShortMessage(): void
     {
         $result = $this->channel()->send(new OutgoingMessage('1001', 'hello', '7'));

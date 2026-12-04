@@ -75,7 +75,8 @@ final class UpdateParser
         }
 
         $reply = self::arrayOrNull($message['reply_to_message'] ?? null);
-        $text = self::nonEmptyString($message['text'] ?? null) ?? self::nonEmptyString($message['caption'] ?? null) ?? '';
+        // text of spaces only is no text: the message is described by what it carries
+        $text = self::nonBlank($message['text'] ?? null) ?? self::nonBlank($message['caption'] ?? null) ?? '';
 
         return new IncomingMessage(
             channel: $this->channelName,
@@ -103,7 +104,7 @@ final class UpdateParser
             topicOpened: self::topicName($message),
             forwarded: isset($message['forward_origin']) || isset($message['forward_from'])
                 || isset($message['forward_from_chat']) || isset($message['forward_date']),
-            quote: self::nonEmptyString(self::arrayOrNull($message['quote'] ?? null)['text'] ?? null),
+            quote: self::nonBlank(self::arrayOrNull($message['quote'] ?? null)['text'] ?? null),
             replied: $reply === null ? null : self::replied($reply),
             moved: self::moved($message, $chatId),
             contentSummary: $text === '' ? self::summary($message) : null,
@@ -366,6 +367,12 @@ final class UpdateParser
         }
 
         return null;
+    }
+
+    /** a string with something besides spaces, as it is; null otherwise */
+    private static function nonBlank(mixed $value): ?string
+    {
+        return \is_string($value) && \trim($value) !== '' ? $value : null;
     }
 
     private static function nonEmptyString(mixed $value): ?string

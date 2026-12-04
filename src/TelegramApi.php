@@ -277,11 +277,20 @@ final class TelegramApi
     /** the largest file the cloud Bot API takes from a bot; a local server (--local) takes up to 2000 MB */
     public const CLOUD_UPLOAD_MAX = 50_000_000;
     public const LOCAL_UPLOAD_MAX = 2_000_000_000;
+    /** getFile of the cloud Bot API gives files up to 20 MB; a local server reads any file it has */
+    public const CLOUD_DOWNLOAD_MAX = 20_000_000;
+    public const LOCAL_DOWNLOAD_MAX = 2_000_000_000;
 
     /** The largest file this server takes from a bot: a local server is any but the cloud one. */
     public function uploadLimit(): int
     {
         return $this->baseUrl === self::DEFAULT_BASE_URL ? self::CLOUD_UPLOAD_MAX : self::LOCAL_UPLOAD_MAX;
+    }
+
+    /** The largest incoming file the server gives: 20 MB from the cloud, 2000 MB from a local server. */
+    public function downloadLimit(): int
+    {
+        return $this->baseUrl === self::DEFAULT_BASE_URL ? self::CLOUD_DOWNLOAD_MAX : self::LOCAL_DOWNLOAD_MAX;
     }
 
     /**

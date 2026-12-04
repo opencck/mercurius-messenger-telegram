@@ -260,4 +260,16 @@ final class UpdateParserTest extends TestCase
         self::assertNotNull($text);
         self::assertNull($text->contentSummary);
     }
+
+    public function testWhitespaceTextAndQuoteAreEmpty(): void
+    {
+        $sticker = self::group(['text' => '   ', 'sticker' => ['emoji' => '😀', 'file_id' => 's']]);
+        self::assertNotNull($sticker);
+        self::assertSame('', $sticker->text);
+        self::assertSame('sticker 😀', $sticker->contentSummary);
+
+        $quoted = self::group(['reply_to_message' => ['message_id' => 40, 'text' => 'a'], 'quote' => ['text' => '  ']]);
+        self::assertNotNull($quoted);
+        self::assertNull($quoted->quote);
+    }
 }

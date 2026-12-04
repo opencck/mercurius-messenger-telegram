@@ -41,7 +41,7 @@ use function Amp\delay;
  * ref: docs/notes/hermes-agent-gateway-security.md, sections 3.6–3.7 — slot per chat, skipped intermediate edits,
  * plain-text fallback, local flood window, "message is not modified" as success.
  */
-final class TelegramChannel implements Channel, ForumChannel, PollChannel, ContactChannel, LocationChannel, RightsChannel, \Mercurius\Messenger\FileUploads, ReactionChannel
+final class TelegramChannel implements Channel, ForumChannel, PollChannel, ContactChannel, LocationChannel, RightsChannel, \Mercurius\Messenger\FileUploads, ReactionChannel, \Mercurius\Messenger\ChatKinds
 {
     public const NAME = 'telegram';
     public const MAX_MESSAGE_LENGTH = 4096;
@@ -95,7 +95,7 @@ final class TelegramChannel implements Channel, ForumChannel, PollChannel, Conta
             minSendInterval: $this->minSendInterval,
             topics: true,
             uploadLimitBytes: $this->uploadLimit(),
-            downloadLimitBytes: 20_000_000,
+            downloadLimitBytes: $this->api->downloadLimit(),
         );
     }
 
@@ -502,6 +502,17 @@ final class TelegramChannel implements Channel, ForumChannel, PollChannel, Conta
 
             return false;
         }
+    }
+
+    /**
+     * Telegram gives groups, supergroups and channels negative ids and people positive ones. By the id alone a
+     * channel cannot be told from a group: both are read by several people, so both are a group here.
+     *
+     * spec: brief/channels.md#место-и-вид-чата
+     */
+    public function kindOf(string $chatId): \Mercurius\Messenger\ChatKind
+    {
+        return \str_starts_with($chatId, '-') ? \Mercurius\Messenger\ChatKind::Group : \Mercurius\Messenger\ChatKind::Private;
     }
 
     /**
