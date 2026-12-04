@@ -108,6 +108,7 @@ final class UpdateParser
             replied: $reply === null ? null : self::replied($reply),
             moved: self::moved($message, $chatId),
             contentSummary: $text === '' ? self::summary($message) : null,
+            threadStarterId: $reply === null ? null : self::topicStarter($reply),
         );
     }
 
@@ -134,6 +135,20 @@ final class UpdateParser
     private static function topicName(array $message): ?string
     {
         return self::nonEmptyString(self::arrayOrNull($message['forum_topic_created'] ?? null)['name'] ?? null);
+    }
+
+    /**
+     * Who opened the forum topic the message is in: inside a topic Telegram gives its root as the replied message.
+     *
+     * @param array<array-key, mixed> $reply
+     */
+    private static function topicStarter(array $reply): ?string
+    {
+        if (!isset($reply['forum_topic_created'])) {
+            return null;
+        }
+        $from = self::arrayOrNull($reply['from'] ?? null);
+        return $from === null ? null : self::id($from['id'] ?? null);
     }
 
     /**

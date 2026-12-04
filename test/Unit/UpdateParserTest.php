@@ -204,6 +204,16 @@ final class UpdateParserTest extends TestCase
         self::assertNotNull($msg);
         self::assertNull($msg->replied);
         self::assertSame('Youtube', $msg->topicName);
+        self::assertNull($msg->threadStarterId, 'the root without an author');
+
+        $botTopic = self::group([
+            'message_thread_id' => 13,
+            'is_topic_message' => true,
+            'reply_to_message' => ['message_id' => 13, 'from' => ['id' => 555, 'is_bot' => true, 'first_name' => 'Bot'], 'forum_topic_created' => ['name' => 'Проект']],
+        ]);
+        self::assertNotNull($botTopic);
+        self::assertNull($botTopic->replied);
+        self::assertSame('555', $botTopic->threadStarterId, 'the bot opened the topic');
     }
 
     public function testReplyCarriesAuthorTextAndQuote(): void
