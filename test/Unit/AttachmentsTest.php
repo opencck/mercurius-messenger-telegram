@@ -95,9 +95,9 @@ final class AttachmentsTest extends AsyncTestCase
         $server = new FakeTelegramServer();
         $server->respondOk('getFile', ['file_id' => 'big', 'file_size' => 7, 'file_path' => 'photos/file_1.jpg']);
         $server->respond('file_1.jpg', 200, 'JPEGBIN');
-        $channel = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $server->client()), 0.0);
+        $messenger = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $server->client()), 0.0);
 
-        self::assertSame('JPEGBIN', $channel->download('big', 1000));
+        self::assertSame('JPEGBIN', $messenger->download('big', 1000));
         self::assertSame(['file_id' => 'big'], $server->params('getFile')[0] ?? null);
     }
 
@@ -107,11 +107,11 @@ final class AttachmentsTest extends AsyncTestCase
         $server->respondOk('getFile', ['file_id' => 'big', 'file_size' => 5000, 'file_path' => 'photos/file_2.jpg']);
         $server->respondOk('getFile', ['file_id' => 'lie', 'file_size' => 3, 'file_path' => 'docs/file_3.bin']);
         $server->respond('file_3.bin', 200, 'longer than said');
-        $channel = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $server->client()), 0.0);
+        $messenger = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $server->client()), 0.0);
 
-        self::assertNull($channel->download('big', 1000), 'the size from getFile is over the limit');
+        self::assertNull($messenger->download('big', 1000), 'the size from getFile is over the limit');
         self::assertSame([], $server->params('file_2.jpg'), 'and the file is not asked for');
-        self::assertNull($channel->download('lie', 10), 'the body itself is over the limit');
+        self::assertNull($messenger->download('lie', 10), 'the body itself is over the limit');
     }
 
     public function testALocalServerGivesAPathOnItsDiskReadByTheApplication(): void

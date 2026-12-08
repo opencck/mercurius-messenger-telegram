@@ -23,7 +23,7 @@ final class RichContentTest extends AsyncTestCase
         $this->server = new FakeTelegramServer();
     }
 
-    private function channel(): TelegramMessenger
+    private function messenger(): TelegramMessenger
     {
         return new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client()), 0.0);
     }
@@ -45,7 +45,7 @@ final class RichContentTest extends AsyncTestCase
         $file = \sys_get_temp_dir() . \DIRECTORY_SEPARATOR . 'tg-' . \bin2hex(\random_bytes(6)) . '.mp4';
         \file_put_contents($file, 'VIDEO-BYTES');
         try {
-            $result = $this->channel()->sendMediaFrom('-1001', MediaKind::Video, 'clip.mp4', $file, 'Ролик', '119');
+            $result = $this->messenger()->sendMediaFrom('-1001', MediaKind::Video, 'clip.mp4', $file, 'Ролик', '119');
         } finally {
             @\unlink($file);
         }
@@ -53,7 +53,7 @@ final class RichContentTest extends AsyncTestCase
         self::assertTrue($result->success);
         self::assertStringContainsString('VIDEO-BYTES', $this->multipart('sendVideo'));
         self::assertStringContainsString('clip.mp4', $this->multipart('sendVideo'));
-        self::assertSame(50_000_000, $this->channel()->uploadLimit());
+        self::assertSame(50_000_000, $this->messenger()->uploadLimit());
         $local = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client(), 'http://telegram-api:8081'), 0.0);
         self::assertSame(2_000_000_000, $local->uploadLimit());
     }
@@ -65,7 +65,7 @@ final class RichContentTest extends AsyncTestCase
         }
 
         foreach (MediaKind::cases() as $kind) {
-            $result = $this->channel()->sendMedia('-1001', $kind, 'file.bin', 'BYTES', 'Подпись', '119');
+            $result = $this->messenger()->sendMedia('-1001', $kind, 'file.bin', 'BYTES', 'Подпись', '119');
             self::assertTrue($result->success, $kind->value);
             $multipart = $this->multipart($kind->method());
             self::assertStringContainsString('name="' . $kind->value . '"; filename="file.bin"', $multipart, $kind->value);
@@ -80,11 +80,11 @@ final class RichContentTest extends AsyncTestCase
         $this->server->respondOk('sendLocation', ['message_id' => 6]);
         $this->server->respondOk('sendContact', ['message_id' => 7]);
         $this->server->respondOk('sendPoll', ['message_id' => 8]);
-        $channel = $this->channel();
+        $messenger = $this->messenger();
 
-        self::assertSame('6', $channel->sendLocation('1001', 12.93, 100.88, '5')->messageId);
-        self::assertSame('7', $channel->sendContact('1001', '+66123456789', 'Сергей', 'Иванов')->messageId);
-        self::assertSame('8', $channel->sendPoll('1001', 'Куда идём?', ['Пляж', 'Горы'], false, true)->messageId);
+        self::assertSame('6', $messenger->sendLocation('1001', 12.93, 100.88, '5')->messageId);
+        self::assertSame('7', $messenger->sendContact('1001', '+66123456789', 'Сергей', 'Иванов')->messageId);
+        self::assertSame('8', $messenger->sendPoll('1001', 'Куда идём?', ['Пляж', 'Горы'], false, true)->messageId);
 
         self::assertSame(['chat_id' => 1001, 'latitude' => 12.93, 'longitude' => 100.88, 'message_thread_id' => 5], $this->server->params('sendLocation')[0]);
         self::assertSame(['chat_id' => 1001, 'phone_number' => '+66123456789', 'first_name' => 'Сергей', 'last_name' => 'Иванов'], $this->server->params('sendContact')[0]);
@@ -95,7 +95,7 @@ final class RichContentTest extends AsyncTestCase
     {
         $this->server->respondError('sendPoll', 400, 'Bad Request: poll must have at least 2 options');
 
-        $result = $this->channel()->sendPoll('1001', 'Один?', ['Да'], true, false);
+        $result = $this->messenger()->sendPoll('1001', 'Один?', ['Да'], true, false);
 
         self::assertFalse($result->success);
     }

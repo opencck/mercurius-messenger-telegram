@@ -15,11 +15,11 @@ final class ReactionsTest extends AsyncTestCase
     public function testReactionGoesAsSetMessageReaction(): void
     {
         $server = new FakeTelegramServer();
-        $channel = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $server->client()), 0.0);
+        $messenger = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $server->client()), 0.0);
 
-        self::assertInstanceOf(ReactionMessenger::class, $channel);
-        self::assertTrue($channel->react('-1005', '42', '👀'));
-        self::assertTrue($channel->unreact('-1005', '42', '👀'));
+        self::assertInstanceOf(ReactionMessenger::class, $messenger);
+        self::assertTrue($messenger->react('-1005', '42', '👀'));
+        self::assertTrue($messenger->unreact('-1005', '42', '👀'));
 
         $calls = $server->params('setMessageReaction');
         self::assertSame(['chat_id' => -1005, 'message_id' => 42, 'reaction' => [['type' => 'emoji', 'emoji' => '👀']]], $calls[0]);
@@ -30,8 +30,8 @@ final class ReactionsTest extends AsyncTestCase
     {
         $server = new FakeTelegramServer();
         $server->respondError('setMessageReaction', 400, 'Bad Request: REACTION_INVALID');
-        $channel = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $server->client()), 0.0);
+        $messenger = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $server->client()), 0.0);
 
-        self::assertFalse($channel->react('-1005', '42', '🦄'));
+        self::assertFalse($messenger->react('-1005', '42', '🦄'));
     }
 }

@@ -32,7 +32,7 @@ final class UpdateParser
     public function __construct(
         private readonly ?int $botId = null,
         private readonly bool $includeEdited = false,
-        private readonly string $channelName = TelegramMessenger::NAME,
+        private readonly string $messengerName = TelegramMessenger::NAME,
         /** messages of other bots in groups come, flagged `fromBot`; a bot's private message and its own never do */
         private readonly bool $allowBots = false,
     ) {
@@ -79,7 +79,7 @@ final class UpdateParser
         $text = self::nonBlank($message['text'] ?? null) ?? self::nonBlank($message['caption'] ?? null) ?? '';
 
         return new IncomingMessage(
-            channel: $this->channelName,
+            messenger: $this->messengerName,
             chatId: $chatId,
             userId: $userId,
             userName: self::nonEmptyString($from['username'] ?? null),
@@ -249,7 +249,7 @@ final class UpdateParser
         }
 
         return new IncomingCallback(
-            channel: $this->channelName,
+            messenger: $this->messengerName,
             callbackId: $callbackId,
             chatId: $chatId,
             userId: $userId,
@@ -285,7 +285,7 @@ final class UpdateParser
         }
 
         return new IncomingMembership(
-            channel: $this->channelName,
+            messenger: $this->messengerName,
             chatId: $chatId,
             chatTitle: self::nonEmptyString($chat['title'] ?? null),
             chatType: $type,
@@ -316,7 +316,7 @@ final class UpdateParser
         }
 
         return new IncomingPost(
-            channel: $this->channelName,
+            messenger: $this->messengerName,
             chatId: $chatId,
             chatTitle: self::nonEmptyString($chat['title'] ?? null),
             messageId: $messageId,

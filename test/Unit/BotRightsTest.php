@@ -16,13 +16,13 @@ use Mercurius\Messenger\Telegram\Test\Support\FakeTelegramServer;
 final class BotRightsTest extends AsyncTestCase
 {
     private FakeTelegramServer $server;
-    private TelegramMessenger $channel;
+    private TelegramMessenger $messenger;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->server = new FakeTelegramServer();
-        $this->channel = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client()), 0.0);
+        $this->messenger = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client()), 0.0);
     }
 
     public function testAMemberInPrivacyModeSeesOnlyWhatIsAddressedToIt(): void
@@ -30,7 +30,7 @@ final class BotRightsTest extends AsyncTestCase
         $this->server->respondOk('getMe', ['id' => 42, 'is_bot' => true, 'username' => 'bot', 'can_read_all_group_messages' => false]);
         $this->server->respondOk('getChatMember', ['user' => ['id' => 42], 'status' => 'member']);
 
-        $rights = $this->channel->rights('-1001');
+        $rights = $this->messenger->rights('-1001');
 
         self::assertNotNull($rights);
         self::assertSame(['member', false, false, false], [$rights->status, $rights->seesAll(), $rights->canManageTopics, $rights->canDeleteTopics]);
@@ -42,7 +42,7 @@ final class BotRightsTest extends AsyncTestCase
         $this->server->respondOk('getMe', ['id' => 42, 'is_bot' => true, 'username' => 'bot', 'can_read_all_group_messages' => false]);
         $this->server->respondOk('getChatMember', ['user' => ['id' => 42], 'status' => 'administrator', 'can_manage_topics' => true, 'can_delete_messages' => true]);
 
-        $rights = $this->channel->rights('-1001');
+        $rights = $this->messenger->rights('-1001');
 
         self::assertNotNull($rights);
         self::assertSame([true, true, true], [$rights->seesAll(), $rights->canManageTopics, $rights->canDeleteTopics]);
@@ -52,9 +52,9 @@ final class BotRightsTest extends AsyncTestCase
     {
         $this->server->respondOk('getMe', ['id' => 42, 'is_bot' => true, 'username' => 'bot', 'can_read_all_group_messages' => true]);
         $this->server->respondOk('getChatMember', ['user' => ['id' => 42], 'status' => 'member']);
-        self::assertTrue($this->channel->rights('-1001')?->seesAll());
+        self::assertTrue($this->messenger->rights('-1001')?->seesAll());
 
         $this->server->respondError('getChatMember', 400, 'Bad Request: chat not found');
-        self::assertNull($this->channel->rights('-1002'));
+        self::assertNull($this->messenger->rights('-1002'));
     }
 }

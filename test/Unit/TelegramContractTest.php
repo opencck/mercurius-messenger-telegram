@@ -14,7 +14,7 @@ final class TelegramContractTest extends MessengerContract
 {
     private ?FakeTelegramServer $server = null;
 
-    protected function channel(): Messenger
+    protected function messenger(): Messenger
     {
         $this->server ??= new FakeTelegramServer();
         return new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client()), 0.0);

@@ -27,29 +27,29 @@ final class TelegramMessengerTest extends AsyncTestCase
         $this->server = new FakeTelegramServer();
     }
 
-    private function channel(float $interval = 0.0): TelegramMessenger
+    private function messenger(float $interval = 0.0): TelegramMessenger
     {
         return new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client()), $interval);
     }
 
     public function testDescribesItself(): void
     {
-        $channel = $this->channel();
-        self::assertSame('telegram', $channel->name());
-        self::assertTrue($channel->capabilities()->canEdit);
-        self::assertSame(4096, $channel->capabilities()->maxMessageLength);
-        self::assertTrue($channel->capabilities()->supportsButtons, 'Telegram shows buttons under a message');
+        $messenger = $this->messenger();
+        self::assertSame('telegram', $messenger->name());
+        self::assertTrue($messenger->capabilities()->canEdit);
+        self::assertSame(4096, $messenger->capabilities()->maxMessageLength);
+        self::assertTrue($messenger->capabilities()->supportsButtons, 'Telegram shows buttons under a message');
     }
 
     public function testKindOfANegativeIdIsGroup(): void
     {
-        self::assertSame(\Mercurius\Messenger\ChatType::Group, $this->channel()->kindOf('-1005'));
-        self::assertSame(\Mercurius\Messenger\ChatType::Private, $this->channel()->kindOf('1001'));
+        self::assertSame(\Mercurius\Messenger\ChatType::Group, $this->messenger()->kindOf('-1005'));
+        self::assertSame(\Mercurius\Messenger\ChatType::Private, $this->messenger()->kindOf('1001'));
     }
 
     public function testDownloadLimitFollowsTheServer(): void
     {
-        self::assertSame(20_000_000, $this->channel()->capabilities()->downloadLimitBytes);
+        self::assertSame(20_000_000, $this->messenger()->capabilities()->downloadLimitBytes);
         $local = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client(), 'http://telegram-api:8081'), 0.0);
         self::assertSame(2_000_000_000, $local->capabilities()->downloadLimitBytes);
         self::assertSame(2_000_000_000, $local->capabilities()->uploadLimitBytes);
@@ -57,7 +57,7 @@ final class TelegramMessengerTest extends AsyncTestCase
 
     public function testSendsShortMessage(): void
     {
-        $result = $this->channel()->send(new OutgoingMessage('1001', 'hello', '7'));
+        $result = $this->messenger()->send(new OutgoingMessage('1001', 'hello', '7'));
 
         self::assertTrue($result->success);
         self::assertSame('100', $result->messageId);
@@ -72,7 +72,7 @@ final class TelegramMessengerTest extends AsyncTestCase
         $paragraph = \str_repeat('Длинный абзац текста. ', 100);
         $text = \implode("\n\n", [$paragraph, $paragraph, $paragraph]);
 
-        $result = $this->channel()->send(new OutgoingMessage('1001', $text, '7'));
+        $result = $this->messenger()->send(new OutgoingMessage('1001', $text, '7'));
 
         self::assertTrue($result->success);
         $calls = $this->server->params('sendMessage');
@@ -90,7 +90,7 @@ final class TelegramMessengerTest extends AsyncTestCase
 
     public function testRejectsEmptyText(): void
     {
-        $result = $this->channel()->send(new OutgoingMessage('1001', "  \n "));
+        $result = $this->messenger()->send(new OutgoingMessage('1001', "  \n "));
 
         self::assertFalse($result->success);
         self::assertSame([], $this->server->calls);
@@ -99,9 +99,9 @@ final class TelegramMessengerTest extends AsyncTestCase
     public function testRateLimitIsReturnedAndBlocksTheChatLocally(): void
     {
         $this->server->respondError('sendMessage', 429, 'Too Many Requests: retry after 17', ['retry_after' => 17]);
-        $channel = $this->channel();
+        $messenger = $this->messenger();
 
-        $result = $channel->send(new OutgoingMessage('1001', 'x'));
+        $result = $messenger->send(new OutgoingMessage('1001', 'x'));
 
         self::assertFalse($result->success);
         self::assertSame(SendErrorKind::RateLimited, $result->errorKind);
@@ -109,21 +109,21 @@ final class TelegramMessengerTest extends AsyncTestCase
         self::assertTrue($result->isRetryable());
 
         // Within the flood window the chat is refused without calling the API; other chats still work.
-        $again = $channel->send(new OutgoingMessage('1001', 'y'));
+        $again = $messenger->send(new OutgoingMessage('1001', 'y'));
         self::assertSame(SendErrorKind::RateLimited, $again->errorKind);
         self::assertNotNull($again->retryAfter);
         self::assertGreaterThan(0, $again->retryAfter);
-        $channel->typing('1001');
+        $messenger->typing('1001');
         self::assertCount(1, $this->server->calls);
 
-        self::assertTrue($channel->send(new OutgoingMessage('2002', 'z'))->success);
+        self::assertTrue($messenger->send(new OutgoingMessage('2002', 'z'))->success);
     }
 
     public function testParseErrorRetriesOnceAsPlainText(): void
     {
         $this->server->respondError('sendMessage', 400, "Bad Request: can't parse entities: Unsupported start tag \"x\"");
 
-        $result = $this->channel()->send(
+        $result = $this->messenger()->send(
             new OutgoingMessage('1001', '<b>Bold</b> &amp; <x>broken', parseMode: ParseMode::Html),
         );
 
@@ -139,7 +139,7 @@ final class TelegramMessengerTest extends AsyncTestCase
     {
         $this->server->respondError('sendMessage', 400, "Bad Request: can't parse entities: Character '.' is reserved");
 
-        $result = $this->channel()->send(
+        $result = $this->messenger()->send(
             new OutgoingMessage('1001', 'Price 1\.5\!', parseMode: ParseMode::MarkdownV2),
         );
 
@@ -151,7 +151,7 @@ final class TelegramMessengerTest extends AsyncTestCase
     {
         $this->server->respondError('sendMessage', 400, "Bad Request: can't parse entities: Unexpected end tag");
 
-        $result = $this->channel()->send(
+        $result = $this->messenger()->send(
             new OutgoingMessage('1001', '**Bold** text', parseMode: ParseMode::Markdown),
         );
 
@@ -166,7 +166,7 @@ final class TelegramMessengerTest extends AsyncTestCase
     {
         $this->server->respondError('sendMessage', 400, "Bad Request: can't parse entities");
 
-        $result = $this->channel()->send(new OutgoingMessage('1001', 'x'));
+        $result = $this->messenger()->send(new OutgoingMessage('1001', 'x'));
 
         self::assertSame(SendErrorKind::BadFormat, $result->errorKind);
         self::assertCount(1, $this->server->calls);
@@ -176,7 +176,7 @@ final class TelegramMessengerTest extends AsyncTestCase
     {
         $this->server->respondError('sendMessage', 403, 'Forbidden: bot was blocked by the user');
 
-        $result = $this->channel()->send(new OutgoingMessage('1001', 'x'));
+        $result = $this->messenger()->send(new OutgoingMessage('1001', 'x'));
 
         self::assertFalse($result->success);
         self::assertSame(SendErrorKind::Forbidden, $result->errorKind);
@@ -191,7 +191,7 @@ final class TelegramMessengerTest extends AsyncTestCase
         $this->server->respondError('sendMessage', 502, 'Bad Gateway');
         $text = \str_repeat('a', 4000) . "\n\n" . \str_repeat('b', 4000);
 
-        $result = $this->channel()->send(new OutgoingMessage('1001', $text));
+        $result = $this->messenger()->send(new OutgoingMessage('1001', $text));
 
         self::assertFalse($result->success);
         self::assertSame(SendErrorKind::Transient, $result->errorKind);
@@ -200,7 +200,7 @@ final class TelegramMessengerTest extends AsyncTestCase
 
     public function testEditSendsNewText(): void
     {
-        $result = $this->channel()->edit('1001', '55', 'new text');
+        $result = $this->messenger()->edit('1001', '55', 'new text');
 
         self::assertTrue($result->success);
         self::assertSame('55', $result->messageId);
@@ -212,11 +212,11 @@ final class TelegramMessengerTest extends AsyncTestCase
 
     public function testEditWithUnchangedTextIsNoOp(): void
     {
-        $channel = $this->channel();
-        $sent = $channel->send(new OutgoingMessage('1001', 'same'));
+        $messenger = $this->messenger();
+        $sent = $messenger->send(new OutgoingMessage('1001', 'same'));
         self::assertNotNull($sent->messageId);
 
-        $result = $channel->edit('1001', $sent->messageId, 'same');
+        $result = $messenger->edit('1001', $sent->messageId, 'same');
 
         self::assertTrue($result->success);
         self::assertSame([], $this->server->params('editMessageText'));
@@ -226,7 +226,7 @@ final class TelegramMessengerTest extends AsyncTestCase
     {
         $this->server->respondError('editMessageText', 400, 'Bad Request: message is not modified');
 
-        $result = $this->channel()->edit('1001', '55', 'whatever');
+        $result = $this->messenger()->edit('1001', '55', 'whatever');
 
         self::assertTrue($result->success);
         self::assertSame('55', $result->messageId);
@@ -234,7 +234,7 @@ final class TelegramMessengerTest extends AsyncTestCase
 
     public function testEditTruncatesLongText(): void
     {
-        $this->channel()->edit('1001', '55', \str_repeat('я', 5000));
+        $this->messenger()->edit('1001', '55', \str_repeat('я', 5000));
 
         $text = $this->server->params('editMessageText')[0]['text'];
         self::assertIsString($text);
@@ -244,12 +244,12 @@ final class TelegramMessengerTest extends AsyncTestCase
 
     public function testEditsWithinIntervalAreCoalesced(): void
     {
-        $channel = $this->channel(0.2);
-        $channel->send(new OutgoingMessage('1001', 'start'));
+        $messenger = $this->messenger(0.2);
+        $messenger->send(new OutgoingMessage('1001', 'start'));
 
         $futures = [];
         foreach (['one', 'two', 'three'] as $text) {
-            $futures[] = async(fn () => $channel->edit('1001', '100', $text));
+            $futures[] = async(fn () => $messenger->edit('1001', '100', $text));
         }
         $results = Future\await($futures);
 
@@ -264,15 +264,15 @@ final class TelegramMessengerTest extends AsyncTestCase
 
     public function testEditsAfterCoalescedOnesStillReachTheChat(): void
     {
-        $channel = $this->channel(0.2);
-        $channel->send(new OutgoingMessage('1001', 'start'));
+        $messenger = $this->messenger(0.2);
+        $messenger->send(new OutgoingMessage('1001', 'start'));
 
         Future\await([
-            async(fn () => $channel->edit('1001', '100', 'tool one')),
-            async(fn () => $channel->edit('1001', '100', 'tool two')),
+            async(fn () => $messenger->edit('1001', '100', 'tool one')),
+            async(fn () => $messenger->edit('1001', '100', 'tool two')),
         ]);
-        $channel->edit('1001', '100', 'streamed', ParseMode::Markdown);
-        $final = $channel->edit('1001', '100', 'final **answer**', ParseMode::Markdown);
+        $messenger->edit('1001', '100', 'streamed', ParseMode::Markdown);
+        $final = $messenger->edit('1001', '100', 'final **answer**', ParseMode::Markdown);
 
         self::assertTrue($final->success);
         $texts = \array_map(static fn (array $p): mixed => $p['text'] ?? null, $this->server->params('editMessageText'));
@@ -281,12 +281,12 @@ final class TelegramMessengerTest extends AsyncTestCase
 
     public function testSendsToOneChatArePaced(): void
     {
-        $channel = $this->channel(0.2);
+        $messenger = $this->messenger(0.2);
 
         Future\await([
-            async(fn () => $channel->send(new OutgoingMessage('1001', 'a'))),
-            async(fn () => $channel->send(new OutgoingMessage('1001', 'b'))),
-            async(fn () => $channel->send(new OutgoingMessage('2002', 'c'))),
+            async(fn () => $messenger->send(new OutgoingMessage('1001', 'a'))),
+            async(fn () => $messenger->send(new OutgoingMessage('1001', 'b'))),
+            async(fn () => $messenger->send(new OutgoingMessage('2002', 'c'))),
         ]);
 
         $a = $this->server->sentAt('a');
@@ -296,33 +296,33 @@ final class TelegramMessengerTest extends AsyncTestCase
 
     public function testDeleteRemovesTheMessageAndReportsFailure(): void
     {
-        $channel = $this->channel();
+        $messenger = $this->messenger();
 
-        self::assertTrue($channel->delete('1001', '55'));
+        self::assertTrue($messenger->delete('1001', '55'));
         self::assertSame(['chat_id' => 1001, 'message_id' => 55], $this->server->params('deleteMessage')[0]);
 
         $this->server->respondError('deleteMessage', 400, 'Bad Request: message cannot be deleted');
-        self::assertFalse($channel->delete('1001', '56'));
+        self::assertFalse($messenger->delete('1001', '56'));
     }
 
     public function testLeaveLeavesTheChatAndReportsFailure(): void
     {
-        $channel = $this->channel();
+        $messenger = $this->messenger();
 
-        self::assertTrue($channel->leave('-1002003004'));
+        self::assertTrue($messenger->leave('-1002003004'));
         self::assertSame(['chat_id' => -1002003004], $this->server->params('leaveChat')[0]);
 
         $this->server->respondError('leaveChat', 400, 'Bad Request: chat not found');
-        self::assertFalse($channel->leave('-1002003005'));
+        self::assertFalse($messenger->leave('-1002003005'));
     }
 
     public function testTypingIsBestEffort(): void
     {
         $this->server->failNetwork('sendChatAction');
-        $channel = $this->channel();
+        $messenger = $this->messenger();
 
-        $channel->typing('1001');
-        $channel->typing('1001');
+        $messenger->typing('1001');
+        $messenger->typing('1001');
 
         self::assertSame(
             [['chat_id' => 1001, 'action' => 'typing'], ['chat_id' => 1001, 'action' => 'typing']],

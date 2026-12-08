@@ -30,14 +30,14 @@ final class ButtonsAndCallbacksTest extends AsyncTestCase
         $this->server = new FakeTelegramServer();
     }
 
-    private function channel(): TelegramMessenger
+    private function messenger(): TelegramMessenger
     {
         return new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client()), 0.0);
     }
 
     public function testButtonsGoAsInlineKeyboard(): void
     {
-        $this->channel()->send(new OutgoingMessage('1001', 'Подтвердите', buttons: [[new Button('Да', 'ap:1:a'), new Button('Нет', 'ap:1:d')]]));
+        $this->messenger()->send(new OutgoingMessage('1001', 'Подтвердите', buttons: [[new Button('Да', 'ap:1:a'), new Button('Нет', 'ap:1:d')]]));
 
         $markup = $this->server->params('sendMessage')[0]['reply_markup'] ?? null;
         self::assertSame(['inline_keyboard' => [[['text' => 'Да', 'callback_data' => 'ap:1:a'], ['text' => 'Нет', 'callback_data' => 'ap:1:d']]]], $markup);
@@ -45,7 +45,7 @@ final class ButtonsAndCallbacksTest extends AsyncTestCase
 
     public function testEditWithoutButtonsRemovesKeyboard(): void
     {
-        $this->channel()->edit('1001', '5', 'Решено');
+        $this->messenger()->edit('1001', '5', 'Решено');
 
         $markup = $this->server->params('editMessageText')[0]['reply_markup'] ?? null;
         self::assertSame(['inline_keyboard' => []], $markup);
@@ -55,8 +55,8 @@ final class ButtonsAndCallbacksTest extends AsyncTestCase
     {
         $rows = [[new Button('x', str_repeat('a', 65))]];
 
-        $sent = $this->channel()->send(new OutgoingMessage('1001', 'Подтвердите', buttons: $rows));
-        $edited = $this->channel()->edit('1001', '5', 'Решено', buttons: $rows);
+        $sent = $this->messenger()->send(new OutgoingMessage('1001', 'Подтвердите', buttons: $rows));
+        $edited = $this->messenger()->edit('1001', '5', 'Решено', buttons: $rows);
 
         self::assertFalse($sent->success);
         self::assertSame(SendErrorKind::BadFormat, $sent->errorKind);
@@ -67,7 +67,7 @@ final class ButtonsAndCallbacksTest extends AsyncTestCase
 
     public function testAnswerCallback(): void
     {
-        $this->channel()->answerCallback('cb1', 'Только владелец', true);
+        $this->messenger()->answerCallback('cb1', 'Только владелец', true);
 
         self::assertSame(['callback_query_id' => 'cb1', 'text' => 'Только владелец', 'show_alert' => true], $this->server->params('answerCallbackQuery')[0]);
     }
@@ -76,7 +76,7 @@ final class ButtonsAndCallbacksTest extends AsyncTestCase
     {
         $this->server->respondOk('sendDocument', ['message_id' => 77]);
 
-        $result = $this->channel()->sendFile('1001', 'report.txt', "line\n", 'Отчёт');
+        $result = $this->messenger()->sendFile('1001', 'report.txt', "line\n", 'Отчёт');
 
         self::assertTrue($result->success);
         self::assertSame('77', $result->messageId);
@@ -87,7 +87,7 @@ final class ButtonsAndCallbacksTest extends AsyncTestCase
     {
         $this->server->respondOk('sendDocument', ['message_id' => 78]);
 
-        $result = $this->channel()->sendFile('-1001', 'deck.pptx', 'PK', 'Презентация', '119');
+        $result = $this->messenger()->sendFile('-1001', 'deck.pptx', 'PK', 'Презентация', '119');
 
         self::assertTrue($result->success);
         /** @var mixed $raw */

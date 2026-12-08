@@ -32,7 +32,7 @@ final class UpdateParserTest extends TestCase
         $msg = (new UpdateParser())->parse(['update_id' => 777, 'message' => self::message()]);
 
         self::assertNotNull($msg);
-        self::assertSame('telegram', $msg->channel);
+        self::assertSame('telegram', $msg->messenger);
         self::assertSame('1001', $msg->chatId);
         self::assertSame('1001', $msg->userId);
         self::assertSame('ann', $msg->userName);
