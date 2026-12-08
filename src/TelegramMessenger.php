@@ -518,7 +518,7 @@ final class TelegramMessenger implements Messenger, ForumMessenger, PollMessenge
     /**
      * The bot's reaction on a message. A bot sets one reaction; taking it back clears the bot's reactions.
      *
-     * spec: brief/channels.md#возможности-канала
+     * spec: brief/channels.md#возможности-мессенджера
      * ref: references/hermes-agent/plugins/platforms/telegram/adapter.py@e96221fa:L6468-L6480 (_set_reaction) — one
      *      emoji by setMessageReaction, an empty reaction clears it, a failure is logged at debug level and gives false
      */

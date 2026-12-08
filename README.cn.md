@@ -39,15 +39,15 @@ use Mercurius\Messenger\Telegram\TelegramMessenger;
 use Mercurius\Messenger\Telegram\UpdateParser;
 
 $api = new TelegramApi(getenv('TELEGRAM_BOT_TOKEN'), HttpClientBuilder::buildDefault());
-$channel = new TelegramMessenger($api);
+$messenger = new TelegramMessenger($api);
 
-$handler = new class ($channel) implements MessageHandler {
-    public function __construct(private TelegramMessenger $channel) {}
+$handler = new class ($messenger) implements MessageHandler {
+    public function __construct(private TelegramMessenger $messenger) {}
 
     public function handle(IncomingMessage $message): void
     {
-        $this->channel->typing($message->chatId);
-        $result = $this->channel->send(new OutgoingMessage($message->chatId, 'You said: ' . $message->text));
+        $this->messenger->typing($message->chatId);
+        $result = $this->messenger->send(new OutgoingMessage($message->chatId, 'You said: ' . $message->text));
         if (!$result->success) {
             // $result->errorKind, $result->retryAfter, $result->error
         }

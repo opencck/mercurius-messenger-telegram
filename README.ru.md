@@ -37,15 +37,15 @@ use Mercurius\Messenger\Telegram\TelegramMessenger;
 use Mercurius\Messenger\Telegram\UpdateParser;
 
 $api = new TelegramApi(getenv('TELEGRAM_BOT_TOKEN'), HttpClientBuilder::buildDefault());
-$channel = new TelegramMessenger($api);
+$messenger = new TelegramMessenger($api);
 
-$handler = new class ($channel) implements MessageHandler {
-    public function __construct(private TelegramMessenger $channel) {}
+$handler = new class ($messenger) implements MessageHandler {
+    public function __construct(private TelegramMessenger $messenger) {}
 
     public function handle(IncomingMessage $message): void
     {
-        $this->channel->typing($message->chatId);
-        $result = $this->channel->send(new OutgoingMessage($message->chatId, 'Вы написали: ' . $message->text));
+        $this->messenger->typing($message->chatId);
+        $result = $this->messenger->send(new OutgoingMessage($message->chatId, 'Вы написали: ' . $message->text));
         if (!$result->success) {
             // $result->errorKind, $result->retryAfter, $result->error
         }
@@ -80,7 +80,7 @@ $accepted = $webhook->process($request->getHeader(WebhookRequestValidator::SECRE
 | `Telegram\MarkdownToTelegramHtml` | переводит обычный Markdown языковых моделей (`ParseMode::Markdown`) в HTML Telegram; работает и с недописанным текстом потока |
 | `Telegram\TelegramApi` | тонкий асинхронный клиент Bot API; ошибки — `TelegramException` с `SendErrorKind`; токен не попадает в ошибки; работает с локальным `telegram-bot-api` (`baseUrl`): в режиме `--local` `getFile` отдаёт путь на диске сервера, его читает замыкание `localFile`, которое передаёт приложение |
 | `Telegram\TelegramMessenger` | `Messenger` для Telegram: разбиение по 4096 единиц UTF-16, повтор плоским текстом при отказе разметки, не чаще раза в секунду на чат, локальное окно flood после 429, правка без изменений — пустая операция |
-| `Telegram\UpdateParser` | Telegram `Update` → `?IncomingMessage` (текст или подпись, вложения; боты, посты каналов и правки, если не включены, отбрасываются); `parseCallback()` → `?IncomingCallback`; `parseMembership()` → `?IncomingMembership`; `parsePost()` → `?IncomingPost` |
+| `Telegram\UpdateParser` | Telegram `Update` → `?IncomingMessage` (текст или подпись, вложения; боты, посты пабликов и правки, если не включены, отбрасываются); `parseCallback()` → `?IncomingCallback`; `parseMembership()` → `?IncomingMembership`; `parsePost()` → `?IncomingPost` |
 | `Telegram\UpdateParser` (`allowBots`) | с `allowBots: true` сообщения других ботов в группах приходят с флагом `IncomingMessage::$fromBot`; личное сообщение бота и свои — никогда |
 | `Telegram\LongPolling` | цикл `getUpdates` с учётом offset, дедупликацией, паузами при ошибках и `stop()` |
 | `Telegram\WebhookProcessor`, `Telegram\WebhookRequestValidator` | обработка тела webhook и проверка секрета за постоянное время |
