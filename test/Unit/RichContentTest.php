@@ -7,7 +7,7 @@ namespace Mercurius\Messenger\Telegram\Test\Unit;
 use Amp\PHPUnit\AsyncTestCase;
 use Mercurius\Messenger\MediaKind;
 use Mercurius\Messenger\Telegram\TelegramApi;
-use Mercurius\Messenger\Telegram\TelegramChannel;
+use Mercurius\Messenger\Telegram\TelegramMessenger;
 use Mercurius\Messenger\Telegram\Test\Support\FakeTelegramServer;
 
 /**
@@ -23,9 +23,9 @@ final class RichContentTest extends AsyncTestCase
         $this->server = new FakeTelegramServer();
     }
 
-    private function channel(): TelegramChannel
+    private function channel(): TelegramMessenger
     {
-        return new TelegramChannel(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client()), 0.0);
+        return new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client()), 0.0);
     }
 
     private function multipart(string $method): string
@@ -54,7 +54,7 @@ final class RichContentTest extends AsyncTestCase
         self::assertStringContainsString('VIDEO-BYTES', $this->multipart('sendVideo'));
         self::assertStringContainsString('clip.mp4', $this->multipart('sendVideo'));
         self::assertSame(50_000_000, $this->channel()->uploadLimit());
-        $local = new TelegramChannel(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client(), 'http://telegram-api:8081'), 0.0);
+        $local = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client(), 'http://telegram-api:8081'), 0.0);
         self::assertSame(2_000_000_000, $local->uploadLimit());
     }
 

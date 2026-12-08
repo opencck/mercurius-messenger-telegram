@@ -7,7 +7,7 @@ namespace Mercurius\Messenger\Telegram\Test\Unit;
 use Amp\PHPUnit\AsyncTestCase;
 use Mercurius\Messenger\AttachmentKind;
 use Mercurius\Messenger\Telegram\TelegramApi;
-use Mercurius\Messenger\Telegram\TelegramChannel;
+use Mercurius\Messenger\Telegram\TelegramMessenger;
 use Mercurius\Messenger\Telegram\UpdateParser;
 use Mercurius\Messenger\Telegram\Test\Support\FakeTelegramServer;
 
@@ -95,7 +95,7 @@ final class AttachmentsTest extends AsyncTestCase
         $server = new FakeTelegramServer();
         $server->respondOk('getFile', ['file_id' => 'big', 'file_size' => 7, 'file_path' => 'photos/file_1.jpg']);
         $server->respond('file_1.jpg', 200, 'JPEGBIN');
-        $channel = new TelegramChannel(new TelegramApi(FakeTelegramServer::TOKEN, $server->client()), 0.0);
+        $channel = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $server->client()), 0.0);
 
         self::assertSame('JPEGBIN', $channel->download('big', 1000));
         self::assertSame(['file_id' => 'big'], $server->params('getFile')[0] ?? null);
@@ -107,7 +107,7 @@ final class AttachmentsTest extends AsyncTestCase
         $server->respondOk('getFile', ['file_id' => 'big', 'file_size' => 5000, 'file_path' => 'photos/file_2.jpg']);
         $server->respondOk('getFile', ['file_id' => 'lie', 'file_size' => 3, 'file_path' => 'docs/file_3.bin']);
         $server->respond('file_3.bin', 200, 'longer than said');
-        $channel = new TelegramChannel(new TelegramApi(FakeTelegramServer::TOKEN, $server->client()), 0.0);
+        $channel = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $server->client()), 0.0);
 
         self::assertNull($channel->download('big', 1000), 'the size from getFile is over the limit');
         self::assertSame([], $server->params('file_2.jpg'), 'and the file is not asked for');
@@ -124,8 +124,8 @@ final class AttachmentsTest extends AsyncTestCase
             $read[] = [$path, $maxBytes];
             return 'MP4BYTES!';
         };
-        $withDisk = new TelegramChannel(new TelegramApi(FakeTelegramServer::TOKEN, $server->client(), 'http://telegram-api:8081', localFile: $local), 0.0);
-        $without = new TelegramChannel(new TelegramApi(FakeTelegramServer::TOKEN, $server->client(), 'http://telegram-api:8081'), 0.0);
+        $withDisk = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $server->client(), 'http://telegram-api:8081', localFile: $local), 0.0);
+        $without = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $server->client(), 'http://telegram-api:8081'), 0.0);
 
         self::assertSame('MP4BYTES!', $withDisk->download('big', 100));
         self::assertSame([['/var/lib/telegram-bot-api/123:AAF-x_y/videos/file_9.mp4', 100]], $read);

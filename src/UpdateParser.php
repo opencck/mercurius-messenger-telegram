@@ -8,7 +8,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Mercurius\Messenger\Attachment;
 use Mercurius\Messenger\AttachmentKind;
-use Mercurius\Messenger\ChatKind;
+use Mercurius\Messenger\ChatType;
 use Mercurius\Messenger\ChatMove;
 use Mercurius\Messenger\IncomingCallback;
 use Mercurius\Messenger\IncomingMembership;
@@ -19,7 +19,7 @@ use Mercurius\Messenger\RepliedMessage;
 /**
  * Converts a decoded Telegram `Update` into an `IncomingMessage`.
  *
- * Only `message` (and `edited_message` when enabled) produce a message. Channel posts, callbacks, messages from
+ * Only `message` (and `edited_message` when enabled) produce a message. Messenger posts, callbacks, messages from
  * bots (including the bot itself) and malformed updates give null. The input is untrusted: every field is
  * type-checked.
  */
@@ -32,7 +32,7 @@ final class UpdateParser
     public function __construct(
         private readonly ?int $botId = null,
         private readonly bool $includeEdited = false,
-        private readonly string $channelName = TelegramChannel::NAME,
+        private readonly string $channelName = TelegramMessenger::NAME,
         /** messages of other bots in groups come, flagged `fromBot`; a bot's private message and its own never do */
         private readonly bool $allowBots = false,
     ) {
@@ -117,12 +117,12 @@ final class UpdateParser
      *
      * @param array<array-key, mixed> $chat
      */
-    private static function chatKind(array $chat): ChatKind
+    private static function chatKind(array $chat): ChatType
     {
         return match ($chat['type'] ?? null) {
-            'private' => ChatKind::Private,
-            'channel' => ChatKind::Channel,
-            default => ChatKind::Group,
+            'private' => ChatType::Private,
+            'channel' => ChatType::Messenger,
+            default => ChatType::Group,
         };
     }
 

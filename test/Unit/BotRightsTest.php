@@ -6,7 +6,7 @@ namespace Mercurius\Messenger\Telegram\Test\Unit;
 
 use Amp\PHPUnit\AsyncTestCase;
 use Mercurius\Messenger\Telegram\TelegramApi;
-use Mercurius\Messenger\Telegram\TelegramChannel;
+use Mercurius\Messenger\Telegram\TelegramMessenger;
 use Mercurius\Messenger\Telegram\Test\Support\FakeTelegramServer;
 
 /**
@@ -16,13 +16,13 @@ use Mercurius\Messenger\Telegram\Test\Support\FakeTelegramServer;
 final class BotRightsTest extends AsyncTestCase
 {
     private FakeTelegramServer $server;
-    private TelegramChannel $channel;
+    private TelegramMessenger $channel;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->server = new FakeTelegramServer();
-        $this->channel = new TelegramChannel(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client()), 0.0);
+        $this->channel = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client()), 0.0);
     }
 
     public function testAMemberInPrivacyModeSeesOnlyWhatIsAddressedToIt(): void

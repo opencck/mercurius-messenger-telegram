@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace Mercurius\Messenger\Telegram\Test\Unit;
 
-use Mercurius\Messenger\Channel;
+use Mercurius\Messenger\Messenger;
 use Mercurius\Messenger\Telegram\TelegramApi;
-use Mercurius\Messenger\Telegram\TelegramChannel;
+use Mercurius\Messenger\Telegram\TelegramMessenger;
 use Mercurius\Messenger\Telegram\Test\Support\FakeTelegramServer;
-use Mercurius\Messenger\Testing\ChannelContract;
+use Mercurius\Messenger\Testing\MessengerContract;
 
-final class TelegramContractTest extends ChannelContract
+final class TelegramContractTest extends MessengerContract
 {
     private ?FakeTelegramServer $server = null;
 
-    protected function channel(): Channel
+    protected function channel(): Messenger
     {
         $this->server ??= new FakeTelegramServer();
-        return new TelegramChannel(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client()), 0.0);
+        return new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client()), 0.0);
     }
 
     protected function chatId(): string

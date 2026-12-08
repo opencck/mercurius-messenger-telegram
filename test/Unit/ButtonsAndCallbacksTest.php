@@ -12,7 +12,7 @@ use Mercurius\Messenger\IncomingCallback;
 use Mercurius\Messenger\OutgoingMessage;
 use Mercurius\Messenger\SendErrorKind;
 use Mercurius\Messenger\Telegram\TelegramApi;
-use Mercurius\Messenger\Telegram\TelegramChannel;
+use Mercurius\Messenger\Telegram\TelegramMessenger;
 use Mercurius\Messenger\Telegram\UpdateParser;
 use Mercurius\Messenger\Telegram\WebhookProcessor;
 use Mercurius\Messenger\Telegram\Test\Support\FakeTelegramServer;
@@ -30,9 +30,9 @@ final class ButtonsAndCallbacksTest extends AsyncTestCase
         $this->server = new FakeTelegramServer();
     }
 
-    private function channel(): TelegramChannel
+    private function channel(): TelegramMessenger
     {
-        return new TelegramChannel(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client()), 0.0);
+        return new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client()), 0.0);
     }
 
     public function testButtonsGoAsInlineKeyboard(): void

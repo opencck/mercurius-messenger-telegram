@@ -9,14 +9,14 @@ use Amp\Sync\LocalKeyedMutex;
 use Mercurius\Messenger\BotRights;
 use Mercurius\Messenger\Button;
 use Mercurius\Messenger\Capabilities;
-use Mercurius\Messenger\Channel;
-use Mercurius\Messenger\ContactChannel;
-use Mercurius\Messenger\ForumChannel;
+use Mercurius\Messenger\Messenger;
+use Mercurius\Messenger\ContactMessenger;
+use Mercurius\Messenger\ForumMessenger;
 use Mercurius\Messenger\Formatting;
-use Mercurius\Messenger\LocationChannel;
-use Mercurius\Messenger\PollChannel;
-use Mercurius\Messenger\ReactionChannel;
-use Mercurius\Messenger\RightsChannel;
+use Mercurius\Messenger\LocationMessenger;
+use Mercurius\Messenger\PollMessenger;
+use Mercurius\Messenger\ReactionMessenger;
+use Mercurius\Messenger\RightsMessenger;
 use Mercurius\Messenger\OutgoingMessage;
 use Mercurius\Messenger\ParseMode;
 use Mercurius\Messenger\SendErrorKind;
@@ -41,7 +41,7 @@ use function Amp\delay;
  * ref: docs/notes/hermes-agent-gateway-security.md, sections 3.6–3.7 — slot per chat, skipped intermediate edits,
  * plain-text fallback, local flood window, "message is not modified" as success.
  */
-final class TelegramChannel implements Channel, ForumChannel, PollChannel, ContactChannel, LocationChannel, RightsChannel, \Mercurius\Messenger\FileUploads, ReactionChannel, \Mercurius\Messenger\ChatKinds
+final class TelegramMessenger implements Messenger, ForumMessenger, PollMessenger, ContactMessenger, LocationMessenger, RightsMessenger, \Mercurius\Messenger\FileUploads, ReactionMessenger, \Mercurius\Messenger\ChatTypes
 {
     public const NAME = 'telegram';
     public const MAX_MESSAGE_LENGTH = 4096;
@@ -510,9 +510,9 @@ final class TelegramChannel implements Channel, ForumChannel, PollChannel, Conta
      *
      * spec: brief/channels.md#место-и-вид-чата
      */
-    public function kindOf(string $chatId): \Mercurius\Messenger\ChatKind
+    public function kindOf(string $chatId): \Mercurius\Messenger\ChatType
     {
-        return \str_starts_with($chatId, '-') ? \Mercurius\Messenger\ChatKind::Group : \Mercurius\Messenger\ChatKind::Private;
+        return \str_starts_with($chatId, '-') ? \Mercurius\Messenger\ChatType::Group : \Mercurius\Messenger\ChatType::Private;
     }
 
     /**

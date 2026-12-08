@@ -1,6 +1,6 @@
 # BRIEF — mercurius-messenger-telegram
 
-Адаптер Telegram Bot API для общей модели канала `opencck/mercurius-messenger`: `Channel` для Telegram, разбор
+Адаптер Telegram Bot API для общей модели канала `opencck/mercurius-messenger`: `Messenger` для Telegram, разбор
 `Update` в нормализованные входящие, long polling и обработка тела webhook, перевод Markdown моделей в HTML Telegram.
 Пакет — часть Меркурия (`opencck/mercurius`), подключается сабмодулем в `packages/messenger-telegram/` и не зависит от
 приложения; пространство имён — `Mercurius\Messenger\Telegram`.
@@ -10,7 +10,7 @@
 В пакете:
 
 - клиент Bot API (`TelegramApi`) и ошибки с видом `SendErrorKind`;
-- `TelegramChannel`: отправка частями, правки, кнопки (данные до 64 байт), файлы и медиа, темы форума, опросы,
+- `TelegramMessenger`: отправка частями, правки, кнопки (данные до 64 байт), файлы и медиа, темы форума, опросы,
   контакты, геоточки, права бота, реакции;
 - разбор `Update` (`UpdateParser`) в сообщения, нажатия, посты и членство, с нормализованными полями общей модели;
 - long polling и обработка тела webhook с проверкой секрета;
@@ -30,7 +30,7 @@
 | Класс | Что делает |
 |-------|------------|
 | `TelegramApi`, `TelegramException` | Тонкий клиент Bot API: таймаут 30 с, `baseUrl` для локального сервера, ошибки с `SendErrorKind`, токен не попадает в ошибки |
-| `TelegramChannel` | `Channel` для Telegram: части по 4096, повтор плоским текстом при отказе разметки, не чаще раза в секунду на чат, окно flood после 429, правка без изменений — пустая операция |
+| `TelegramMessenger` | `Messenger` для Telegram: части по 4096, повтор плоским текстом при отказе разметки, не чаще раза в секунду на чат, окно flood после 429, правка без изменений — пустая операция |
 | `UpdateParser` | `Update` → входящее сообщение, нажатие, пост или членство; боты, посты и правки — только если включены |
 | `LongPolling` | Цикл `getUpdates`: offset, дедупликация, снятие вебхука, паузы 1–60 с при ошибках, `stop()` |
 | `WebhookProcessor`, `WebhookRequestValidator` | Тело webhook и проверка секретного заголовка за постоянное время; обработчики работают после ответа 200 |
@@ -38,8 +38,8 @@
 
 ## Решения
 
-- **Тот же `Channel`, что у других мессенджеров:** пакет реализует интерфейсы `messenger` и проходит его
-  `Testing\ChannelContract`.
+- **Тот же `Messenger`, что у других мессенджеров:** пакет реализует интерфейсы `messenger` и проходит его
+  `Testing\MessengerContract`.
 - **Пространство имён не меняется при выносе** (`Mercurius\Messenger\Telegram`): код приложения остался прежним.
 - **Предел данных кнопки — 64 байта — у канала:** длиннее — неудачный `SendResult` (`bad_format`) без вызова API.
 - **Разметка с отступлением:** при отказе Telegram разобрать HTML текст уходит без маркеров, ответ не теряется.
@@ -47,7 +47,7 @@
 - **Long polling переживает любую ошибку:** пишет её в журнал и опрашивает снова с растущей паузой.
 - **Секреты:** токен бота и секрет webhook — `#[\SensitiveParameter]`, в ошибки не попадают.
 - **Образец — адаптер Telegram hermes;** взятое отмечено ссылками `ref:` в коде (`MarkdownToTelegramHtml`,
-  `LongPolling`, `TelegramChannel`).
+  `LongPolling`, `TelegramMessenger`).
 
 ## Проверки
 

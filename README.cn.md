@@ -4,7 +4,7 @@
 
 > 本文由模型翻译，尚未经人工审校；如有出入，以英文版为准。
 
-[mercurius-messenger](https://github.com/opencck/mercurius-messenger) 的 Telegram Bot API 适配器：Telegram 的 `Channel`、把更新解析为通用消息模型、webhook 和长轮询。
+[mercurius-messenger](https://github.com/opencck/mercurius-messenger) 的 Telegram Bot API 适配器：Telegram 的 `Messenger`、把更新解析为通用消息模型、webhook 和长轮询。
 
 [Mercurius](https://github.com/opencck/mercurius) 的一部分——一个自主的个人智能体。该包不依赖 Mercurius 应用，可以单独使用。
 
@@ -35,14 +35,14 @@ use Mercurius\Messenger\MessageHandler;
 use Mercurius\Messenger\OutgoingMessage;
 use Mercurius\Messenger\Telegram\LongPolling;
 use Mercurius\Messenger\Telegram\TelegramApi;
-use Mercurius\Messenger\Telegram\TelegramChannel;
+use Mercurius\Messenger\Telegram\TelegramMessenger;
 use Mercurius\Messenger\Telegram\UpdateParser;
 
 $api = new TelegramApi(getenv('TELEGRAM_BOT_TOKEN'), HttpClientBuilder::buildDefault());
-$channel = new TelegramChannel($api);
+$channel = new TelegramMessenger($api);
 
 $handler = new class ($channel) implements MessageHandler {
-    public function __construct(private TelegramChannel $channel) {}
+    public function __construct(private TelegramMessenger $channel) {}
 
     public function handle(IncomingMessage $message): void
     {
@@ -81,7 +81,7 @@ $accepted = $webhook->process($request->getHeader(WebhookRequestValidator::SECRE
 |------|---------|
 | `Telegram\MarkdownToTelegramHtml` | 把语言模型常用的 Markdown（`ParseMode::Markdown`）转换为 Telegram HTML；对未完成的流式文本也安全 |
 | `Telegram\TelegramApi` | 轻量的异步 Bot API 客户端；错误变为带 `SendErrorKind` 的 `TelegramException`；令牌绝不会出现在错误中；可配合本地 `telegram-bot-api`（`baseUrl`）使用：在 `--local` 模式下，`getFile` 给出服务器磁盘上的路径，由应用传入的 `localFile` 闭包读取 |
-| `Telegram\TelegramChannel` | Telegram 的 `Channel`：按 4096 个 UTF-16 单元拆分、格式被拒绝时以纯文本重试、每个聊天每秒一次发送、收到 429 后的本地洪水窗口、未改变的编辑不执行任何操作 |
+| `Telegram\TelegramMessenger` | Telegram 的 `Messenger`：按 4096 个 UTF-16 单元拆分、格式被拒绝时以纯文本重试、每个聊天每秒一次发送、收到 429 后的本地洪水窗口、未改变的编辑不执行任何操作 |
 | `Telegram\UpdateParser` | Telegram `Update` → `?IncomingMessage`（文本或说明文字、附件；忽略机器人、频道帖子，除非启用否则忽略编辑）；`parseCallback()` → `?IncomingCallback`；`parseMembership()` → `?IncomingMembership`；`parsePost()` → `?IncomingPost` |
 | `Telegram\UpdateParser` (`allowBots`) | `allowBots: true` 让群组中其他机器人的消息通过，并标记为 `IncomingMessage::$fromBot`；机器人的私聊消息和机器人自己的消息始终被丢弃 |
 | `Telegram\LongPolling` | 带偏移量跟踪、去重、退避和 `stop()` 的 `getUpdates` 循环 |

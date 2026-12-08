@@ -11,13 +11,13 @@ use Mercurius\Messenger\ParseMode;
 use Mercurius\Messenger\SendErrorKind;
 use Mercurius\Messenger\SendResult;
 use Mercurius\Messenger\Telegram\TelegramApi;
-use Mercurius\Messenger\Telegram\TelegramChannel;
+use Mercurius\Messenger\Telegram\TelegramMessenger;
 use Mercurius\Messenger\TextSplitter;
 use Mercurius\Messenger\Telegram\Test\Support\FakeTelegramServer;
 
 use function Amp\async;
 
-final class TelegramChannelTest extends AsyncTestCase
+final class TelegramMessengerTest extends AsyncTestCase
 {
     private FakeTelegramServer $server;
 
@@ -27,9 +27,9 @@ final class TelegramChannelTest extends AsyncTestCase
         $this->server = new FakeTelegramServer();
     }
 
-    private function channel(float $interval = 0.0): TelegramChannel
+    private function channel(float $interval = 0.0): TelegramMessenger
     {
-        return new TelegramChannel(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client()), $interval);
+        return new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client()), $interval);
     }
 
     public function testDescribesItself(): void
@@ -43,14 +43,14 @@ final class TelegramChannelTest extends AsyncTestCase
 
     public function testKindOfANegativeIdIsGroup(): void
     {
-        self::assertSame(\Mercurius\Messenger\ChatKind::Group, $this->channel()->kindOf('-1005'));
-        self::assertSame(\Mercurius\Messenger\ChatKind::Private, $this->channel()->kindOf('1001'));
+        self::assertSame(\Mercurius\Messenger\ChatType::Group, $this->channel()->kindOf('-1005'));
+        self::assertSame(\Mercurius\Messenger\ChatType::Private, $this->channel()->kindOf('1001'));
     }
 
     public function testDownloadLimitFollowsTheServer(): void
     {
         self::assertSame(20_000_000, $this->channel()->capabilities()->downloadLimitBytes);
-        $local = new TelegramChannel(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client(), 'http://telegram-api:8081'), 0.0);
+        $local = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $this->server->client(), 'http://telegram-api:8081'), 0.0);
         self::assertSame(2_000_000_000, $local->capabilities()->downloadLimitBytes);
         self::assertSame(2_000_000_000, $local->capabilities()->uploadLimitBytes);
     }

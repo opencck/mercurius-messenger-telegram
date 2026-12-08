@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Mercurius\Messenger\Telegram\Test\Unit;
 
-use Mercurius\Messenger\ChatKind;
+use Mercurius\Messenger\ChatType;
 use Mercurius\Messenger\ChatMove;
 use Mercurius\Messenger\RepliedMessage;
 use Mercurius\Messenger\Telegram\UpdateParser;
@@ -168,13 +168,13 @@ final class UpdateParserTest extends TestCase
     {
         $msg = self::group();
         self::assertNotNull($msg);
-        self::assertSame(ChatKind::Group, $msg->chatKind);
+        self::assertSame(ChatType::Group, $msg->chatKind);
         self::assertSame('Team', $msg->chatTitle);
         self::assertTrue($msg->isForum);
 
         $private = (new UpdateParser())->parse(['update_id' => 1, 'message' => self::message()]);
         self::assertNotNull($private);
-        self::assertSame(ChatKind::Private, $private->chatKind);
+        self::assertSame(ChatType::Private, $private->chatKind);
         self::assertNull($private->chatTitle);
         self::assertFalse($private->isForum);
     }

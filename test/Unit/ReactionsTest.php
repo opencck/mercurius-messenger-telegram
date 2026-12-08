@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Mercurius\Messenger\Telegram\Test\Unit;
 
 use Amp\PHPUnit\AsyncTestCase;
-use Mercurius\Messenger\ReactionChannel;
+use Mercurius\Messenger\ReactionMessenger;
 use Mercurius\Messenger\Telegram\TelegramApi;
-use Mercurius\Messenger\Telegram\TelegramChannel;
+use Mercurius\Messenger\Telegram\TelegramMessenger;
 use Mercurius\Messenger\Telegram\Test\Support\FakeTelegramServer;
 
 final class ReactionsTest extends AsyncTestCase
@@ -15,9 +15,9 @@ final class ReactionsTest extends AsyncTestCase
     public function testReactionGoesAsSetMessageReaction(): void
     {
         $server = new FakeTelegramServer();
-        $channel = new TelegramChannel(new TelegramApi(FakeTelegramServer::TOKEN, $server->client()), 0.0);
+        $channel = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $server->client()), 0.0);
 
-        self::assertInstanceOf(ReactionChannel::class, $channel);
+        self::assertInstanceOf(ReactionMessenger::class, $channel);
         self::assertTrue($channel->react('-1005', '42', '👀'));
         self::assertTrue($channel->unreact('-1005', '42', '👀'));
 
@@ -30,7 +30,7 @@ final class ReactionsTest extends AsyncTestCase
     {
         $server = new FakeTelegramServer();
         $server->respondError('setMessageReaction', 400, 'Bad Request: REACTION_INVALID');
-        $channel = new TelegramChannel(new TelegramApi(FakeTelegramServer::TOKEN, $server->client()), 0.0);
+        $channel = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $server->client()), 0.0);
 
         self::assertFalse($channel->react('-1005', '42', '🦄'));
     }
