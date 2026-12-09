@@ -2,7 +2,7 @@
 
 Адаптер Telegram Bot API для общей модели мессенджера `opencck/mercurius-messenger`: `Messenger` для Telegram, разбор
 `Update` в нормализованные входящие, long polling и обработка тела webhook, перевод Markdown моделей в HTML Telegram.
-Компонент — часть Меркурия (`opencck/mercurius`), подключается сабмодулем в `packages/messenger-telegram/` и не зависит от
+Компонент — часть Меркуриуса (`opencck/mercurius`), подключается сабмодулем в `packages/messenger-telegram/` и не зависит от
 приложения; пространство имён — `Mercurius\Messenger\Telegram`.
 
 ## Назначение и границы
@@ -58,7 +58,7 @@
 - CI (`.github/workflows/ci.yml`): одна задача, PHP 8.2, push и pull request в `master`, изменения только в `*.md` не
   запускают, `cancel-in-progress`, кеш Composer и анализаторов, 10 минут; без сети и секретов.
 
-## Связь с Меркурием
+## Связь с Меркуриусом
 
 - [Мессенджеры: общая модель](../../brief/channels.md#мессенджеры-общая-модель) — компоненты мессенджеров и как добавить мессенджер.
 - [Telegram: группы, каналы и темы](../../brief/channels.md#telegram-группы-каналы-и-темы) — группы, посты, форум.
