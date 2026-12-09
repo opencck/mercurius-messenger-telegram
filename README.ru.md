@@ -4,7 +4,7 @@
 
 Адаптер Telegram Bot API для [mercurius-messenger](https://github.com/opencck/mercurius-messenger): `Messenger` для Telegram, разбор обновлений в общую модель сообщения, webhook и long polling.
 
-Часть проекта [Меркурий (Mercurius)](https://github.com/opencck/mercurius) — автономного персонального агента. Пакет не зависит от приложения Меркурия и может использоваться отдельно.
+Часть проекта [Меркурий (Mercurius)](https://github.com/opencck/mercurius) — автономного персонального агента. Компонент не зависит от приложения Меркурия и может использоваться отдельно.
 
 **Статус:** ранняя разработка.
 
@@ -59,7 +59,7 @@ $polling->run(); // до $polling->stop() или отмены, переданн�
 
 ### Webhook
 
-HTTP-сервер — забота приложения; пакет обрабатывает тело запроса:
+HTTP-сервер — забота приложения; компонент обрабатывает тело запроса:
 
 ```php
 use Mercurius\Messenger\Telegram\WebhookProcessor;
