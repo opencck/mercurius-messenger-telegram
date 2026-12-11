@@ -10,6 +10,7 @@ use Mercurius\Messenger\Telegram\TelegramApi;
 use Mercurius\Messenger\Telegram\TelegramMessenger;
 use Mercurius\Messenger\Telegram\UpdateParser;
 use Mercurius\Messenger\Telegram\Test\Support\FakeTelegramServer;
+use Psr\Log\AbstractLogger;
 
 /**
  * Attachments of incoming messages: what came, its file and its size; the file is downloaded on demand, up to a limit.
@@ -112,6 +113,40 @@ final class AttachmentsTest extends AsyncTestCase
         self::assertNull($messenger->download('big', 1000), 'the size from getFile is over the limit');
         self::assertSame([], $server->params('file_2.jpg'), 'and the file is not asked for');
         self::assertNull($messenger->download('lie', 10), 'the body itself is over the limit');
+    }
+
+    public function testAFileNotDownloadedIsLoggedWithItsReason(): void
+    {
+        $server = new FakeTelegramServer();
+        $server->respondError('getFile', 400, 'Bad Request: wrong file_id or the file is temporarily unavailable');
+        $server->respondOk('getFile', ['file_id' => 'big', 'file_size' => 5000, 'file_path' => 'photos/file_2.jpg']);
+        $server->respondOk('getFile', ['file_id' => 'gone', 'file_size' => 3, 'file_path' => 'docs/file_4.bin']);
+        $server->respond('file_4.bin', 404, 'Not Found');
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{string, string, array<array-key, mixed>}> */
+            public array $records = [];
+
+            public function log($level, \Stringable|string $message, array $context = []): void
+            {
+                $this->records[] = [\is_string($level) ? $level : '', (string) $message, $context];
+            }
+        };
+        $messenger = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $server->client()), 0.0, $logger);
+
+        self::assertNull($messenger->download('foreign', 1000));
+        self::assertNull($messenger->download('big', 1000));
+        self::assertNull($messenger->download('gone', 1000));
+
+        self::assertSame(
+            [['warning', 'Telegram file was not downloaded'], ['warning', 'Telegram file was not downloaded'], ['warning', 'Telegram file was not downloaded']],
+            \array_map(static fn(array $r): array => [$r[0], $r[1]], $logger->records),
+        );
+        self::assertSame(['getFile', 'too_big', 'fetch'], \array_map(static fn(array $r): mixed => $r[2]['reason'] ?? null, $logger->records));
+        $error = $logger->records[0][2]['error'] ?? null;
+        self::assertIsString($error);
+        self::assertStringContainsString('wrong file_id', $error, 'what Telegram said');
+        self::assertSame(5000, $logger->records[1][2]['size'] ?? null);
+        self::assertStringNotContainsString(FakeTelegramServer::TOKEN, \json_encode($logger->records, \JSON_THROW_ON_ERROR), 'no token in the log');
     }
 
     public function testALocalServerGivesAPathOnItsDiskReadByTheApplication(): void

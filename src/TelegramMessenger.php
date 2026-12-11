@@ -591,11 +591,17 @@ final class TelegramMessenger implements Messenger, ForumMessenger, PollMessenge
         return $this->paced($chatId, fn(): array => $this->api->sendPlain('sendContact', $chatId, $params, $threadId));
     }
 
+    /**
+     * A file that does not come is a warning with its reason: getFile refused (a file_id of another bot, a file gone),
+     * no path, over the limit, or the bytes not fetched. The caller only tells the agent "not downloaded"; the reason
+     * stays here, without the token.
+     */
     public function download(string $fileId, int $maxBytes): ?string
     {
         try {
             $file = $this->api->getFile($fileId);
-        } catch (TelegramException) {
+        } catch (TelegramException $e) {
+            $this->logger->warning('Telegram file was not downloaded', ['reason' => 'getFile', 'error' => $this->api->redact($e->getMessage())]);
             return null;
         }
         /** @var mixed $path */
@@ -604,11 +610,22 @@ final class TelegramMessenger implements Messenger, ForumMessenger, PollMessenge
         $size = $file['file_size'] ?? null;
         $path = \is_string($path) ? $path : null;
         $size = \is_int($size) ? $size : null;
-        if ($path === null || ($size !== null && $size > $maxBytes)) {
+        if ($path === null) {
+            $this->logger->warning('Telegram file was not downloaded', ['reason' => 'no_path', 'size' => $size]);
+            return null;
+        }
+        if ($size !== null && $size > $maxBytes) {
+            $this->logger->warning('Telegram file was not downloaded', ['reason' => 'too_big', 'size' => $size, 'limit' => $maxBytes]);
             return null;
         }
 
-        return $this->api->downloadFile($path, $maxBytes);
+        $bytes = $this->api->downloadFile($path, $maxBytes);
+        if ($bytes === null) {
+            // the path of a local server holds the token: only whether it was one is said
+            $this->logger->warning('Telegram file was not downloaded', ['reason' => 'fetch', 'size' => $size, 'limit' => $maxBytes, 'local' => \str_starts_with($path, '/')]);
+        }
+
+        return $bytes;
     }
 
     public function sendPoll(string $chatId, string $question, array $options, bool $anonymous = true, bool $multiple = false, ?string $threadId = null): SendResult
