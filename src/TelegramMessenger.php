@@ -66,6 +66,9 @@ final class TelegramMessenger implements Messenger, ForumMessenger, PollMessenge
     /** @var array<string, string> "chat:message" => fingerprint of the last text sent */
     private array $lastText = [];
 
+    /** @var list<string> the beginnings of the addresses that get no preview card */
+    private array $quietLinks = [];
+
     /**
      * @param float $minSendInterval minimum pause between API calls to one chat, seconds
      */
@@ -208,6 +211,31 @@ final class TelegramMessenger implements Messenger, ForumMessenger, PollMessenge
         return $result;
     }
 
+    /**
+     * Addresses of the application itself, by their beginning: a message whose links are all of these gets no preview
+     * card under it, sent or edited; a link of any other address keeps the card as Telegram draws it.
+     *
+     * @param list<string> $beginnings
+     */
+    public function quietLinks(array $beginnings): void
+    {
+        $this->quietLinks = $beginnings;
+    }
+
+    private function quiet(string $text): bool
+    {
+        if ($this->quietLinks === [] || \preg_match_all('~https?://[^\s)\]>"]+~i', $text, $found) < 1) {
+            return false;
+        }
+        foreach ($found[0] as $url) {
+            if (\array_filter($this->quietLinks, static fn (string $own): bool => \str_starts_with($url, $own)) === []) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public function typing(string $chatId): void
     {
         if ($this->floodBlocked($chatId) !== null) {
@@ -248,7 +276,7 @@ final class TelegramMessenger implements Messenger, ForumMessenger, PollMessenge
                     $mode,
                     $replyTo,
                     $message->threadId,
-                    $message->disableLinkPreview,
+                    $message->disableLinkPreview || $this->quiet($message->text),
                     null,
                     $markup,
                 );
@@ -300,7 +328,7 @@ final class TelegramMessenger implements Messenger, ForumMessenger, PollMessenge
             $this->reserveSlot($chatId);
             try {
                 // An explicit empty keyboard removes buttons the message had.
-                $this->api->editMessageText($chatId, $messageId, $body, $mode, null, self::markup($buttons));
+                $this->api->editMessageText($chatId, $messageId, $body, $mode, null, self::markup($buttons), $this->quiet($text));
             } catch (TelegramException $e) {
                 if ($e->isNotModified()) {
                     break;

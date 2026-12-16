@@ -210,6 +210,23 @@ final class TelegramMessengerTest extends AsyncTestCase
         );
     }
 
+    public function testOwnLinksGetNoPreviewCardSentOrEdited(): void
+    {
+        $messenger = $this->messenger();
+        $messenger->quietLinks(['https://t.me/some_bot?startapp=run_', 'https://a.example/?run=']);
+        $own = 'Done. [2 steps](https://t.me/some_bot?startapp=run_7), [a.ts](https://a.example/?run=7&step=3)';
+
+        $messenger->edit('1001', '55', $own, ParseMode::Markdown);
+        $messenger->send(new OutgoingMessage('1001', $own, parseMode: ParseMode::Markdown));
+        $messenger->edit('1001', '56', $own . ' and https://news.example/x', ParseMode::Markdown);
+        $messenger->edit('1001', '57', 'no links');
+
+        $off = ['is_disabled' => true];
+        $edits = $this->server->params('editMessageText');
+        self::assertSame([$off, null, null], array_map(static fn (array $p): mixed => $p['link_preview_options'] ?? null, $edits));
+        self::assertSame($off, $this->server->params('sendMessage')[0]['link_preview_options'] ?? null);
+    }
+
     public function testEditWithUnchangedTextIsNoOp(): void
     {
         $messenger = $this->messenger();

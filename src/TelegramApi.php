@@ -165,11 +165,15 @@ final class TelegramApi
         ParseMode $parseMode = ParseMode::Plain,
         ?Cancellation $cancellation = null,
         ?array $replyMarkup = null,
+        bool $disableLinkPreview = false,
     ): void {
         $params = ['chat_id' => self::chatId($chatId), 'message_id' => (int) $messageId]
             + self::formatted($text, $parseMode);
         if ($replyMarkup !== null) {
             $params['reply_markup'] = $replyMarkup;
+        }
+        if ($disableLinkPreview) {
+            $params['link_preview_options'] = ['is_disabled' => true];
         }
         $this->call('editMessageText', $params, $cancellation);
     }
