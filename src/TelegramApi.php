@@ -48,6 +48,8 @@ final class TelegramApi
         string $baseUrl = self::DEFAULT_BASE_URL,
         private readonly float $timeout = 30.0,
         private readonly ?\Closure $localFile = null,
+        /** @var (\Closure(string, string, int): bool)|null copies such a file to a path, up to a limit, without reading it whole */
+        private readonly ?\Closure $localCopy = null,
     ) {
         if (\preg_match('/^\d+:[A-Za-z0-9_-]+$/', $token) !== 1) {
             throw new \InvalidArgumentException('Invalid Telegram bot token format');
@@ -444,9 +446,7 @@ final class TelegramApi
      */
     public function downloadFile(string $path, int $maxBytes, ?Cancellation $cancellation = null): ?string
     {
-        // A local server's path names the bot's own directory "<id>:<token>/…": a colon is allowed there only.
-        $pattern = \str_starts_with($path, '/') ? '#^/[A-Za-z0-9_./:-]+$#' : '#^[A-Za-z0-9_./-]+$#';
-        if (\preg_match($pattern, $path) !== 1 || \str_contains($path, '..')) {
+        if (!self::isFilePath($path)) {
             return null;
         }
         if (\str_starts_with($path, '/')) {
@@ -470,6 +470,53 @@ final class TelegramApi
         }
 
         return \strlen($body) > $maxBytes ? null : $body;
+    }
+
+    /**
+     * The file of `getFile` written onto the disk as it comes: a local server gives files of gigabytes. False — it did
+     * not come whole; nothing is left at $to.
+     */
+    public function downloadFileTo(string $path, string $to, int $maxBytes, ?Cancellation $cancellation = null): bool
+    {
+        if (!self::isFilePath($path)) {
+            return false;
+        }
+        if (\str_starts_with($path, '/')) {
+            return $this->localCopy !== null && ($this->localCopy)($path, $to, $maxBytes);
+        }
+        $request = new Request($this->baseUrl . '/file/bot' . $this->token . '/' . $path);
+        $request->setTransferTimeout(3600);
+        $request->setInactivityTimeout(60);
+        $request->setBodySizeLimit($maxBytes + 1);
+        $done = false;
+        try {
+            $response = $this->httpClient->request($request, $cancellation);
+            if ($response->getStatus() === 200) {
+                $file = \Amp\File\openFile($to, 'w');
+                try {
+                    $done = \Amp\ByteStream\pipe($response->getBody(), $file, $cancellation) <= $maxBytes;
+                } finally {
+                    $file->close();
+                }
+            }
+        } catch (CancelledException $e) {
+            @\unlink($to);
+            throw $e;
+        } catch (\Throwable) {
+            $done = false;
+        }
+        if (!$done) {
+            @\unlink($to);
+        }
+
+        return $done;
+    }
+
+    /** A local server's path names the bot's own directory "<id>:<token>/…": a colon is allowed there only. */
+    private static function isFilePath(string $path): bool
+    {
+        $pattern = \str_starts_with($path, '/') ? '#^/[A-Za-z0-9_./:-]+$#' : '#^[A-Za-z0-9_./-]+$#';
+        return \preg_match($pattern, $path) === 1 && !\str_contains($path, '..');
     }
 
     public function redact(string $text): string

@@ -41,7 +41,7 @@ use function Amp\delay;
  * ref: docs/notes/hermes-agent-gateway-security.md, sections 3.6–3.7 — slot per chat, skipped intermediate edits,
  * plain-text fallback, local flood window, "message is not modified" as success.
  */
-final class TelegramMessenger implements Messenger, ForumMessenger, PollMessenger, ContactMessenger, LocationMessenger, RightsMessenger, \Mercurius\Messenger\FileUploads, ReactionMessenger, \Mercurius\Messenger\ChatTypes
+final class TelegramMessenger implements Messenger, ForumMessenger, PollMessenger, ContactMessenger, LocationMessenger, RightsMessenger, \Mercurius\Messenger\FileUploads, ReactionMessenger, \Mercurius\Messenger\ChatTypes, \Mercurius\Messenger\FileDownloads
 {
     public const NAME = 'telegram';
     public const MAX_MESSAGE_LENGTH = 4096;
@@ -626,6 +626,23 @@ final class TelegramMessenger implements Messenger, ForumMessenger, PollMessenge
      */
     public function download(string $fileId, int $maxBytes): ?string
     {
+        return $this->taken($fileId, $maxBytes, fn(string $path): ?string => $this->api->downloadFile($path, $maxBytes));
+    }
+
+    public function downloadTo(string $fileId, string $path, int $maxBytes): bool
+    {
+        return $this->taken($fileId, $maxBytes, fn(string $from): ?bool => $this->api->downloadFileTo($from, $path, $maxBytes) ? true : null) === true;
+    }
+
+    /**
+     * Finds where the file lies and takes it; null — it did not come, the reason is in the journal.
+     *
+     * @template T
+     * @param \Closure(string): ?T $take
+     * @return ?T
+     */
+    private function taken(string $fileId, int $maxBytes, \Closure $take): mixed
+    {
         try {
             $file = $this->api->getFile($fileId);
         } catch (TelegramException $e) {
@@ -647,13 +664,13 @@ final class TelegramMessenger implements Messenger, ForumMessenger, PollMessenge
             return null;
         }
 
-        $bytes = $this->api->downloadFile($path, $maxBytes);
-        if ($bytes === null) {
+        $got = $take($path);
+        if ($got === null) {
             // the path of a local server holds the token: only whether it was one is said
             $this->logger->warning('Telegram file was not downloaded', ['reason' => 'fetch', 'size' => $size, 'limit' => $maxBytes, 'local' => \str_starts_with($path, '/')]);
         }
 
-        return $bytes;
+        return $got;
     }
 
     public function sendPoll(string $chatId, string $question, array $options, bool $anonymous = true, bool $multiple = false, ?string $threadId = null): SendResult

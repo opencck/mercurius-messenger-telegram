@@ -167,6 +167,25 @@ final class AttachmentsTest extends AsyncTestCase
         self::assertNull($without->download('big', 100), 'a path on a disk the application cannot read');
     }
 
+    /** A file of gigabytes goes onto the disk as it comes, from a local server and from the cloud. */
+    public function testAFileIsWrittenOntoTheDiskWithoutBeingHeldWhole(): void
+    {
+        $server = new FakeTelegramServer();
+        $server->respondOk('getFile', ['file_id' => 'big', 'file_path' => '/var/lib/telegram-bot-api/123:AAF-x_y/videos/file_9.mp4', 'file_size' => 9]);
+        $copied = [];
+        $copy = static function (string $path, string $to, int $maxBytes) use (&$copied): bool {
+            $copied[] = [$path, $to, $maxBytes];
+            return true;
+        };
+        $local = new TelegramMessenger(new TelegramApi(FakeTelegramServer::TOKEN, $server->client(), 'http://telegram-api:8081', localCopy: $copy), 0.0);
+        self::assertTrue($local->downloadTo('big', '/tmp/x', 100));
+        self::assertSame([['/var/lib/telegram-bot-api/123:AAF-x_y/videos/file_9.mp4', '/tmp/x', 100]], $copied);
+
+        $server->respondOk('getFile', ['file_id' => 'big', 'file_path' => '/var/lib/telegram-bot-api/123:AAF-x_y/videos/file_9.mp4', 'file_size' => 900]);
+        self::assertFalse($local->downloadTo('big', '/tmp/x', 100), 'over the limit');
+        self::assertCount(1, $copied);
+    }
+
     public function testAReplyBringsTheFilesOfTheMessageItAnswers(): void
     {
         $msg = (new UpdateParser())->parse(self::update([
