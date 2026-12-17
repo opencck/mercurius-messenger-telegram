@@ -690,7 +690,7 @@ final class TelegramMessenger implements Messenger, ForumMessenger, PollMessenge
         }
 
         return isset($sent['message_id']) && \is_int($sent['message_id'])
-            ? SendResult::ok((string) $sent['message_id'])
+            ? SendResult::ok((string) $sent['message_id'], [], UpdateParser::fileIdOf($sent))
             : SendResult::failed(SendErrorKind::Unknown, 'No message id in the response');
     }
 

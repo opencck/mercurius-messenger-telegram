@@ -396,6 +396,16 @@ final class UpdateParser
     }
 
     /**
+     * The id of the file a message carries, as `getFile` takes it; null — none.
+     *
+     * @param array<array-key, mixed> $message
+     */
+    public static function fileIdOf(array $message): ?string
+    {
+        return (self::attachments($message, '')[0] ?? null)?->fileId;
+    }
+
+    /**
      * The files of a message. A photo comes in several sizes: the largest is taken. An animation comes with a
      * `document` field too: the animation wins. Stickers are skipped.
      *

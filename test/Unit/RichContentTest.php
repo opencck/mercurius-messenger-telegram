@@ -41,11 +41,12 @@ final class RichContentTest extends AsyncTestCase
      */
     public function testAFileGoesFromTheDiskUpToTheLimitOfTheServer(): void
     {
-        $this->server->respondOk('sendVideo', ['message_id' => 9]);
+        $this->server->respondOk('sendVideo', ['message_id' => 9, 'video' => ['file_id' => 'BAACclip']]);
         $file = \sys_get_temp_dir() . \DIRECTORY_SEPARATOR . 'tg-' . \bin2hex(\random_bytes(6)) . '.mp4';
         \file_put_contents($file, 'VIDEO-BYTES');
         try {
             $result = $this->messenger()->sendMediaFrom('-1001', MediaKind::Video, 'clip.mp4', $file, 'Ролик', '119');
+            self::assertSame('BAACclip', $result->fileId, 'the file is taken again by the id Telegram gave it');
         } finally {
             @\unlink($file);
         }
