@@ -180,6 +180,20 @@ final class TelegramApi
         $this->call('editMessageText', $params, $cancellation);
     }
 
+    /**
+     * The text under a photo, a video or a file: such a message has no text, and `editMessageText` refuses it.
+     *
+     * @param array<string, mixed>|null $replyMarkup
+     */
+    public function editMessageCaption(string $chatId, string $messageId, string $caption, ParseMode $parseMode = ParseMode::Plain, ?Cancellation $cancellation = null, ?array $replyMarkup = null): void
+    {
+        $params = ['chat_id' => self::chatId($chatId), 'message_id' => (int) $messageId] + self::captionFields($caption, $parseMode);
+        if ($replyMarkup !== null) {
+            $params['reply_markup'] = $replyMarkup;
+        }
+        $this->call('editMessageCaption', $params, $cancellation);
+    }
+
     public function deleteMessage(string $chatId, string $messageId, ?Cancellation $cancellation = null): void
     {
         $this->call('deleteMessage', ['chat_id' => self::chatId($chatId), 'message_id' => (int) $messageId], $cancellation);
@@ -265,7 +279,7 @@ final class TelegramApi
      *
      * @return array<array-key, mixed> the message
      */
-    public function sendMedia(\Mercurius\Messenger\MediaKind $kind, string $chatId, string $fileName, string $content, ?string $caption = null, ?string $threadId = null, ?Cancellation $cancellation = null): array
+    public function sendMedia(\Mercurius\Messenger\MediaKind $kind, string $chatId, string $fileName, string $content, ?string $caption = null, ?string $threadId = null, ?Cancellation $cancellation = null, ParseMode $captionMode = ParseMode::Plain): array
     {
         $form = new \Amp\Http\Client\Form();
         $form->addField('chat_id', $chatId);
@@ -273,7 +287,9 @@ final class TelegramApi
             $form->addField('message_thread_id', $threadId);
         }
         if ($caption !== null) {
-            $form->addField('caption', $caption);
+            foreach (self::captionFields($caption, $captionMode) as $field => $value) {
+                $form->addField($field, $value);
+            }
         }
         $form->addStream($kind->value, \Amp\Http\Client\BufferedContent::fromString($content, 'application/octet-stream'), $fileName);
 
@@ -305,7 +321,7 @@ final class TelegramApi
      *
      * @return array<array-key, mixed> the message
      */
-    public function sendMediaFrom(\Mercurius\Messenger\MediaKind $kind, string $chatId, string $fileName, string $path, ?string $caption = null, ?string $threadId = null, ?Cancellation $cancellation = null): array
+    public function sendMediaFrom(\Mercurius\Messenger\MediaKind $kind, string $chatId, string $fileName, string $path, ?string $caption = null, ?string $threadId = null, ?Cancellation $cancellation = null, ParseMode $captionMode = ParseMode::Plain): array
     {
         $size = @\filesize($path);
         if ($size === false) {
@@ -317,7 +333,9 @@ final class TelegramApi
             $form->addField('message_thread_id', $threadId);
         }
         if ($caption !== null) {
-            $form->addField('caption', $caption);
+            foreach (self::captionFields($caption, $captionMode) as $field => $value) {
+                $form->addField($field, $value);
+            }
         }
         $form->addStream($kind->value, \Amp\Http\Client\StreamedContent::fromFile($path, 'application/octet-stream'), $fileName);
 
@@ -557,6 +575,13 @@ final class TelegramApi
     private static function chatId(string $chatId): int|string
     {
         return \preg_match('/^-?\d{1,19}$/', $chatId) === 1 ? (int) $chatId : $chatId;
+    }
+
+    /** @return array{caption: string, parse_mode?: string} */
+    private static function captionFields(string $caption, ParseMode $mode): array
+    {
+        $formatted = self::formatted($caption, $mode);
+        return ['caption' => $formatted['text']] + (isset($formatted['parse_mode']) ? ['parse_mode' => $formatted['parse_mode']] : []);
     }
 
     /**

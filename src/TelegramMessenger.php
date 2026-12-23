@@ -46,6 +46,8 @@ final class TelegramMessenger implements Messenger, ForumMessenger, PollMessenge
     public const NAME = 'telegram';
     public const MAX_MESSAGE_LENGTH = 4096;
 
+    /** The longest text under a photo or a file, UTF-16 units. */
+    private const CAPTION_MAX = 1024;
     /** Bound of the per-chat timing tables; older expired entries are pruned past it. */
     private const MAX_TRACKED_CHATS = 10_000;
     /** Bound of the "last text" table used to skip unchanged edits. */
@@ -320,18 +322,28 @@ final class TelegramMessenger implements Messenger, ForumMessenger, PollMessenge
 
         $mode = $parseMode;
         $body = $text;
+        $caption = false;
         while (true) {
-            $blocked = $this->floodBlocked($chatId);
+            $blocked = $this->floodBlocked($chatId) ?? ($caption ? self::overCaption($body, $mode) : null);
             if ($blocked !== null) {
                 return $blocked;
             }
             $this->reserveSlot($chatId);
             try {
                 // An explicit empty keyboard removes buttons the message had.
-                $this->api->editMessageText($chatId, $messageId, $body, $mode, null, self::markup($buttons), $this->quiet($text));
+                if ($caption) {
+                    $this->api->editMessageCaption($chatId, $messageId, $body, $mode, null, self::markup($buttons));
+                } else {
+                    $this->api->editMessageText($chatId, $messageId, $body, $mode, null, self::markup($buttons), $this->quiet($text));
+                }
             } catch (TelegramException $e) {
                 if ($e->isNotModified()) {
                     break;
+                }
+                if (!$caption && $e->hasNoText()) {
+                    $caption = true;
+                    $this->waitForSlot($chatId);
+                    continue;
                 }
                 if ($e->kind === SendErrorKind::BadFormat && $mode !== ParseMode::Plain) {
                     $body = self::toPlain($body, $mode);
@@ -588,19 +600,56 @@ final class TelegramMessenger implements Messenger, ForumMessenger, PollMessenge
         }
     }
 
-    public function sendFile(string $chatId, string $fileName, string $content, ?string $caption = null, ?string $threadId = null): SendResult
+    public function sendFile(string $chatId, string $fileName, string $content, ?string $caption = null, ?string $threadId = null, ParseMode $captionMode = ParseMode::Plain): SendResult
     {
-        return $this->sendMedia($chatId, \Mercurius\Messenger\MediaKind::Document, $fileName, $content, $caption, $threadId);
+        return $this->sendMedia($chatId, \Mercurius\Messenger\MediaKind::Document, $fileName, $content, $caption, $threadId, $captionMode);
     }
 
-    public function sendMedia(string $chatId, \Mercurius\Messenger\MediaKind $kind, string $fileName, string $content, ?string $caption = null, ?string $threadId = null): SendResult
+    public function sendMedia(string $chatId, \Mercurius\Messenger\MediaKind $kind, string $fileName, string $content, ?string $caption = null, ?string $threadId = null, ParseMode $captionMode = ParseMode::Plain): SendResult
     {
-        return $this->paced($chatId, fn(): array => $this->api->sendMedia($kind, $chatId, $fileName, $content, $caption, $threadId));
+        return $this->captioned($chatId, $caption, $captionMode, fn(?string $text, ParseMode $mode): array => $this->api->sendMedia($kind, $chatId, $fileName, $content, $text, $threadId, null, $mode));
     }
 
-    public function sendMediaFrom(string $chatId, \Mercurius\Messenger\MediaKind $kind, string $fileName, string $path, ?string $caption = null, ?string $threadId = null): SendResult
+    public function sendMediaFrom(string $chatId, \Mercurius\Messenger\MediaKind $kind, string $fileName, string $path, ?string $caption = null, ?string $threadId = null, ParseMode $captionMode = ParseMode::Plain): SendResult
     {
-        return $this->paced($chatId, fn(): array => $this->api->sendMediaFrom($kind, $chatId, $fileName, $path, $caption, $threadId));
+        return $this->captioned($chatId, $caption, $captionMode, fn(?string $text, ParseMode $mode): array => $this->api->sendMediaFrom($kind, $chatId, $fileName, $path, $text, $threadId, null, $mode));
+    }
+
+    /**
+     * A caption over the limit is refused before the file goes; one whose markup Telegram refused goes once more as
+     * plain text, as a message does.
+     *
+     * ref: references/hermes-agent/plugins/platforms/telegram/adapter.py@e96221fa:L4767-L4785 (_send_voice_bubble) —
+     *      the same two attempts; a caption over the limit is an error here, not a cut
+     *
+     * @param \Closure(?string, ParseMode): array<array-key, mixed> $send
+     */
+    private function captioned(string $chatId, ?string $caption, ParseMode $mode, \Closure $send): SendResult
+    {
+        $over = $caption === null ? null : self::overCaption($caption, $mode);
+        if ($over !== null) {
+            return $over;
+        }
+        $sent = $this->paced($chatId, static fn (): array => $send($caption, $mode));
+        if ($caption === null || $mode === ParseMode::Plain || $sent->errorKind !== SendErrorKind::BadFormat) {
+            return $sent;
+        }
+        $plain = self::toPlain($caption, $mode);
+
+        return self::overCaption($plain, ParseMode::Plain) ?? $this->paced($chatId, static fn (): array => $send($plain, ParseMode::Plain));
+    }
+
+    /** Telegram counts what is left of a caption after its markup is read, in UTF-16 units; null — it fits. */
+    private static function overCaption(string $caption, ParseMode $mode): ?SendResult
+    {
+        $seen = match ($mode) {
+            ParseMode::Plain => $caption,
+            ParseMode::Markdown => \html_entity_decode(\strip_tags(MarkdownToTelegramHtml::convert($caption)), \ENT_QUOTES | \ENT_HTML5, 'UTF-8'),
+            default => self::toPlain($caption, $mode),
+        };
+        $length = \intdiv(\strlen((string) \mb_convert_encoding($seen, 'UTF-16LE', 'UTF-8')), 2);
+
+        return $length > self::CAPTION_MAX ? SendResult::failed(SendErrorKind::TooLong, \sprintf('the caption has %d characters, the limit is %d', $length, self::CAPTION_MAX)) : null;
     }
 
     public function uploadLimit(): int

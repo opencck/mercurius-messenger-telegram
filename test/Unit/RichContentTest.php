@@ -6,6 +6,8 @@ namespace Mercurius\Messenger\Telegram\Test\Unit;
 
 use Amp\PHPUnit\AsyncTestCase;
 use Mercurius\Messenger\MediaKind;
+use Mercurius\Messenger\ParseMode;
+use Mercurius\Messenger\SendErrorKind;
 use Mercurius\Messenger\Telegram\TelegramApi;
 use Mercurius\Messenger\Telegram\TelegramMessenger;
 use Mercurius\Messenger\Telegram\Test\Support\FakeTelegramServer;
@@ -74,6 +76,82 @@ final class RichContentTest extends AsyncTestCase
             self::assertStringContainsString("name=\"caption\"\r\n\r\nПодпись\r\n", $multipart);
         }
         self::assertSame(['sendDocument', 'sendPhoto', 'sendAudio', 'sendVideo', 'sendVoice', 'sendAnimation'], array_map(static fn(MediaKind $k): string => $k->method(), MediaKind::cases()));
+    }
+
+    public function testACaptionTakesTheMarkupOfItsMode(): void
+    {
+        $this->server->respondOk('sendPhoto', ['message_id' => 5]);
+        $this->server->respondOk('sendDocument', ['message_id' => 6]);
+        $file = (string) \tempnam(\sys_get_temp_dir(), 'tg');
+        try {
+            self::assertTrue($this->messenger()->sendMedia('-1001', MediaKind::Photo, 'a.png', 'BYTES', '**Жирно** и `код`', '119', ParseMode::Markdown)->success);
+            self::assertTrue($this->messenger()->sendMediaFrom('-1001', MediaKind::Document, 'a.txt', $file, '**Жирно**', null, ParseMode::Markdown)->success);
+        } finally {
+            @\unlink($file);
+        }
+
+        self::assertStringContainsString("name=\"parse_mode\"\r\n\r\nHTML\r\n", $this->multipart('sendPhoto'));
+        self::assertStringContainsString('<b>Жирно</b> и <code>код</code>', $this->multipart('sendPhoto'));
+        self::assertStringContainsString('<b>Жирно</b>', $this->multipart('sendDocument'));
+    }
+
+    public function testWithoutAModeACaptionIsPlain(): void
+    {
+        $this->server->respondOk('sendDocument', ['message_id' => 5]);
+        self::assertTrue($this->messenger()->sendFile('-1001', 'a.txt', 'BYTES', '**как есть**')->success);
+
+        self::assertStringContainsString('**как есть**', $this->multipart('sendDocument'));
+        self::assertStringNotContainsString('parse_mode', $this->multipart('sendDocument'));
+    }
+
+    public function testACaptionWithRefusedMarkupGoesOnceMorePlain(): void
+    {
+        $this->server->respondError('sendPhoto', 400, "Bad Request: can't parse entities");
+        $this->server->respondOk('sendPhoto', ['message_id' => 6]);
+        $result = $this->messenger()->sendMedia('-1001', MediaKind::Photo, 'a.png', 'BYTES', '**Жирно**', null, ParseMode::Markdown);
+
+        self::assertSame('6', $result->messageId);
+        self::assertCount(2, $this->server->params('sendPhoto'));
+        $second = $this->server->params('sendPhoto')[1]['multipart'] ?? '';
+        self::assertIsString($second);
+        self::assertStringNotContainsString('parse_mode', $second);
+        self::assertStringNotContainsString('**', $second);
+        self::assertStringContainsString('Жирно', $second);
+    }
+
+    /** Telegram counts the caption after its markup is read, in UTF-16 units: an emoji is two. */
+    public function testACaptionOverTheLimitIsRefusedBeforeItIsSent(): void
+    {
+        $this->server->respondOk('sendPhoto', ['message_id' => 5]);
+        $link = '[слово](https://example.com/' . \str_repeat('a', 200) . ') ';
+        $fits = $link . '**' . \str_repeat('я', 1018) . '**';
+        self::assertTrue($this->messenger()->sendMedia('-1001', MediaKind::Photo, 'a.png', 'B', $fits, null, ParseMode::Markdown)->success);
+
+        $long = $this->messenger()->sendMedia('-1001', MediaKind::Photo, 'a.png', 'B', \str_repeat('я', 1023) . '👀', null, ParseMode::Markdown);
+        self::assertSame(SendErrorKind::TooLong, $long->errorKind);
+        self::assertStringContainsString('1025', (string) $long->error);
+        self::assertStringContainsString('1024', (string) $long->error);
+        self::assertCount(1, $this->server->params('sendPhoto'), 'nothing of the long one is sent');
+    }
+
+    public function testTheTextOfAPhotoIsEditedAsItsCaption(): void
+    {
+        $this->server->respondError('editMessageText', 400, 'Bad Request: there is no text in the message to edit');
+        $this->server->respondOk('editMessageCaption');
+        self::assertTrue($this->messenger()->edit('-1001', '7', '**Новое**', ParseMode::Markdown)->success);
+
+        $params = $this->server->params('editMessageCaption')[0];
+        self::assertSame('<b>Новое</b>', $params['caption'] ?? null);
+        self::assertSame('HTML', $params['parse_mode'] ?? null);
+    }
+
+    public function testALongTextForAPhotoIsRefusedNotCut(): void
+    {
+        $this->server->respondError('editMessageText', 400, 'Bad Request: there is no text in the message to edit');
+        $result = $this->messenger()->edit('-1001', '7', \str_repeat('я', 1025), ParseMode::Markdown);
+
+        self::assertSame(SendErrorKind::TooLong, $result->errorKind);
+        self::assertSame([], $this->server->params('editMessageCaption'));
     }
 
     public function testLocationContactAndPoll(): void

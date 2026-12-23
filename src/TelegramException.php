@@ -70,4 +70,10 @@ final class TelegramException extends \RuntimeException
     {
         return \str_contains(\strtolower($this->description), 'message is not modified');
     }
+
+    /** The edited message is a photo or a file: its text is a caption. */
+    public function hasNoText(): bool
+    {
+        return \str_contains(\strtolower($this->description), 'there is no text in the message to edit');
+    }
 }
