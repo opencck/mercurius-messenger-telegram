@@ -77,6 +77,7 @@ final class UpdateParser
         $reply = self::arrayOrNull($message['reply_to_message'] ?? null);
         // text of spaces only is no text: the message is described by what it carries
         $text = self::nonBlank($message['text'] ?? null) ?? self::nonBlank($message['caption'] ?? null) ?? '';
+        $attachments = self::attachments($message, $messageId);
 
         return new IncomingMessage(
             messenger: $this->messengerName,
@@ -93,7 +94,7 @@ final class UpdateParser
             threadId: self::id($message['message_thread_id'] ?? null),
             isEdited: $isEdited,
             raw: $message,
-            attachments: self::attachments($message, $messageId),
+            attachments: $attachments,
             repliedAttachments: $reply === null ? [] : self::attachments($reply, self::id($reply['message_id'] ?? null) ?? 'reply'),
             fromBot: $fromBot,
             chatKind: self::chatKind($chat),
@@ -109,6 +110,8 @@ final class UpdateParser
             moved: self::moved($message, $chatId),
             contentSummary: $text === '' ? self::summary($message) : null,
             threadStarterId: $reply === null ? null : self::topicStarter($reply),
+            // one file a message: an album and files sent one after another come as several; what is said waits for nothing
+            moreFiles: $attachments !== [] && !\in_array($attachments[0]->kind, [AttachmentKind::Voice, AttachmentKind::VideoNote], true),
         );
     }
 

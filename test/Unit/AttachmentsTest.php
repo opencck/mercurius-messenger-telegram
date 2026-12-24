@@ -45,6 +45,22 @@ final class AttachmentsTest extends AsyncTestCase
         self::assertSame([AttachmentKind::Photo, 'big', 'photo-7.jpg', 'image/jpeg', 120_000, 1280, 853, false], [$photo->kind, $photo->fileId, $photo->fileName, $photo->mimeType, $photo->size, $photo->width, $photo->height, $photo->forwarded]);
     }
 
+    public function testAFileMayBeOneOfSeveralSentTogether(): void
+    {
+        $parser = new UpdateParser();
+        $file = ['file_id' => 'x', 'file_name' => 'x'];
+        $cases = [
+            'an album' => [true, ['photo' => [['file_id' => 'p', 'width' => 1, 'height' => 1]], 'media_group_id' => '1']],
+            'files sent without an album come one by one too' => [true, ['document' => $file]],
+            'what is said does not wait' => [false, ['voice' => $file]],
+            'a round video is said too' => [false, ['video_note' => $file]],
+            'no file' => [false, ['text' => 'hi']],
+        ];
+        foreach ($cases as $what => [$more, $message]) {
+            self::assertSame($more, $parser->parse(self::update($message))?->moreFiles, $what);
+        }
+    }
+
     public function testVoiceAudioVideoNoteVideoAnimationAndDocument(): void
     {
         $parser = new UpdateParser();
